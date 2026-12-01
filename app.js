@@ -11,7 +11,8 @@ import { pages } from './public/routes.js';
 import { chapters } from './content/chapters.js';
 import { textbookLessons } from './content/lesson-index.js';
 import { lessonMindmaps } from './content/lesson-mindmaps.js';
-import { isAdminLogin, learningProgress, legacyClassResults, studentManagement } from './study-progress.js';
+import { isAdminLogin, learningProgress, studentManagement } from './study-progress.js';
+import { classGrade } from './public/school-classes.js';
 
 const derive = promisify(scrypt);
 const files = fileURLToPath(new URL('./public/',import.meta.url));
@@ -82,11 +83,11 @@ async function jsonBody(req) {
 }
 async function currentUser(id) {
   if (!id) return null;
-  const row = await one(`SELECT u.id,u.name,u.login,u.site_admin,CASE WHEN u.guest_until IS NULL THEN u.role ELSE 'guest' END role,
-    u.grade,COALESCE(u.class_code,t.class_code,'') "classCode"
-    FROM users u LEFT JOIN users t ON t.id=u.teacher_id WHERE u.id=? AND (u.guest_until IS NULL OR u.guest_until>?)`,id,Date.now());
+  const row = await one(`SELECT id,name,login,site_admin,CASE WHEN guest_until IS NULL THEN role ELSE 'guest' END role,
+    grade,school_class "className" FROM users WHERE id=? AND (guest_until IS NULL OR guest_until>?)`,id,Date.now());
   if (!row) return null;
   const {login,site_admin,...user} = row;
+  if (user.role !== 'guest') user.username = login;
   if (user.role === 'teacher' && (site_admin === 1 || isAdminLogin(login))) user.isAdmin = true;
   return user;
 }
@@ -98,16 +99,12 @@ async function setSession(res, userId, expires = Date.now()+month) {
   res.setHeader('Set-Cookie','atlas='+secret+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+Math.ceil((expires-Date.now())/1000)+secure);
   return token;
 }
-async function teacherByCode(code) {
-  const teacher = await one("SELECT id FROM users WHERE role='teacher' AND class_code=?",String(code || '').trim().toUpperCase());
-  if (!teacher) fail(400,'Không tìm thấy lớp có mã này.');
-  return teacher.id;
-}
 async function authenticate(path,body) {
-  const name = typeof body.name === 'string' ? body.name.trim().normalize('NFC') : '';
+  const rawUsername = body.username ?? body.name;
+  const username = typeof rawUsername === 'string' ? rawUsername.trim().normalize('NFC') : '';
   const password = body.password;
-  if (!name || name.length>64 || typeof password!=='string' || password.length>256) fail(400,'Tên hoặc mật khẩu không hợp lệ.');
-  const login = loginFor(name);
+  if (!username || username.length>64 || typeof password!=='string' || password.length>256) fail(400,'Tên đăng nhập hoặc mật khẩu không hợp lệ.');
+  const login = loginFor(username);
   if (path.endsWith('/login')) {
     const row = await one('SELECT id,password FROM users WHERE login=? AND guest_until IS NULL',login);
     const provision = !row && login === administrator?.login ? administrator : null;
@@ -124,21 +121,20 @@ async function authenticate(path,body) {
   }
   if (!['teacher','student'].includes(body.role) || password.length<8) fail(400,'Chọn vai trò và nhập mật khẩu từ 8 ký tự.');
   const teacher = body.role === 'teacher';
-  const grade = teacher ? null : Number(body.grade);
-  if (!teacher && ![8,9].includes(grade)) fail(400,'Hãy chọn khối lớp của học sinh.');
+  const name = typeof body.displayName === 'string' ? body.displayName.trim().normalize('NFC') : teacher ? username : '';
+  if (!name || name.length>64) fail(400,'Nhập họ và tên hiển thị từ 1 đến 64 ký tự.');
+  const className = teacher ? null : body.className;
+  const grade = classGrade(className);
+  if (!teacher && !grade) fail(400,'Hãy chọn một lớp từ 8/1 đến 8/8 hoặc 9/1 đến 9/8.');
   if (teacher && !teacherKey) fail(503,'Máy chủ chưa được cấu hình mã đăng ký giáo viên.');
   if (teacher && hash(String(body.teacherKey || '')) !== hash(teacherKey)) fail(403,'Mã đăng ký giáo viên chưa đúng.');
   if (login === administrator?.login) fail(409,'Tên đăng nhập đã được dùng.');
-  const teacherId = !teacher && body.classCode ? await teacherByCode(body.classCode) : null;
   const salt = randomBytes(16).toString('hex');
   const digest = (await derive(password,salt,64)).toString('hex');
-  for (;;) {
-    const code = teacher ? randomBytes(4).toString('hex').toUpperCase() : null;
-    const created = await one(`INSERT INTO users(name,login,password,role,class_code,teacher_id,grade)
-      VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id`,name,login,salt+':'+digest,body.role,code,teacherId,grade);
-    if (created) return created.id;
-    if (await one('SELECT 1 FROM users WHERE login=?',login)) fail(409,'Tên đăng nhập đã được dùng.');
-  }
+  const created = await one(`INSERT INTO users(name,login,password,role,school_class,grade,name_search)
+    VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id`,name,login,salt+':'+digest,body.role,className,grade,loginFor(name));
+  if (!created) fail(409,'Tên đăng nhập đã được dùng.');
+  return created.id;
 }
 
 async function handle(req,res) {
@@ -228,19 +224,16 @@ async function handle(req,res) {
     await run('DELETE FROM sessions WHERE token=?',session.token);
     res.setHeader('Set-Cookie','atlas=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax'); output={user:null};
   } else if (method==='POST' && path==='/api/class') {
-    mustLogin(); if(user.role!=='student') fail(403,'Chỉ học sinh được tham gia lớp.');
-    await run('UPDATE users SET teacher_id=? WHERE id=?',await teacherByCode(body.classCode),user.id); output={user:await currentUser(user.id)};
-  } else if (method==='POST' && path==='/api/student-grade') {
     mustLogin();
-    const grade = Number(body.grade);
-    if (user.role !== 'student' || user.grade !== null) fail(403,'Khối lớp đã được thiết lập.');
-    if (![8,9].includes(grade)) fail(400,'Hãy chọn lớp 8 hoặc lớp 9.');
-    await run('UPDATE users SET grade=? WHERE id=? AND grade IS NULL',grade,user.id);
+    if (user.role !== 'student') fail(403,'Chỉ học sinh được chọn lớp.');
+    const grade = classGrade(body.className);
+    if (!grade) fail(400,'Hãy chọn một lớp hợp lệ.');
+    const saved = await run('UPDATE users SET school_class=?, grade=? WHERE id=? AND school_class IS NULL',body.className,grade,user.id);
+    if (!saved) fail(409,'Lớp đã được chọn. Hãy nhờ giáo viên nếu cần đổi lớp.');
     output={user:await currentUser(user.id)};
   } else if (method==='GET' && path==='/api/progress') {
     mustLogin();
-    const personal = await learningProgress(user.id);
-    output={...personal,students:user.role==='teacher' ? await legacyClassResults(user.id) : []};
+    output=await learningProgress(user.id);
   } else if (/^\/api\/students(?:\/\d+)?$/.test(path)) {
     output=await studentManagement(user,method,path.split('/')[3],url.searchParams,body);
   } else if (method==='POST' && path==='/api/attempts') {

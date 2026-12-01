@@ -13,7 +13,7 @@ npm start
 
 Mở http://127.0.0.1:3000. Dùng `npm run dev` để máy chủ tự khởi động lại khi sửa mã. Chạy `npm test` để kiểm tra các luồng nghiệp vụ với cơ sở dữ liệu thử riêng.
 
-Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã đăng ký giáo viên trong `.storage/teacher-key.txt`. Có thể sao chép `.env.example` thành `.env` và đặt `TEACHER_KEY` riêng. Giáo viên dùng mã này **một lần khi đăng ký**. Trong mục Tài khoản, mỗi giáo viên có một **mã lớp** để đưa cho học sinh. Mỗi lượt chơi lại có một **mã phòng sáu chữ số**.
+Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã đăng ký giáo viên trong `.storage/teacher-key.txt`. Có thể sao chép `.env.example` thành `.env` và đặt `TEACHER_KEY` riêng. Giáo viên dùng mã này **một lần khi đăng ký**. Học sinh chọn trực tiếp lớp từ 8/1 đến 8/8 hoặc 9/1 đến 9/8. Mỗi lượt chơi có một **mã phòng sáu chữ số**.
 
 Để cấp quyền quản trị, đặt biến môi trường `ADMIN_LOGINS` thành tên đăng nhập của các tài khoản giáo viên đã đăng ký, phân cách bằng dấu chấm phẩy nếu có nhiều tên. Khi thay đổi trên Vercel, triển khai lại để cấu hình có hiệu lực.
 
@@ -24,14 +24,15 @@ Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã 
 | Người dùng | Thao tác | Kết quả |
 | --- | --- | --- |
 | Khách | Rê chuột, chạm hoặc dùng bàn phím chọn vùng. | Xem ảnh SGK và tóm tắt từng vùng trong cửa sổ thông tin. |
-| Học sinh | Chọn khối khi đăng ký, nhập mã lớp nếu giáo viên cung cấp, rồi mở Góc học tập. | Mở Danh sách bài học, luyện tập và thi thử cả hai khối. Sổ học tập hiển thị tiến độ theo khối và điểm từng lượt đã nộp. |
-| Giáo viên | Mở Quản lý học sinh từ Góc học tập. | Tìm, lọc, đổi khối hoặc đưa học sinh ra khỏi lớp. Xem tiến độ và điểm của từng học sinh đã tham gia lớp. |
-| Quản trị viên | Đăng nhập bằng tài khoản giáo viên có trong `ADMIN_LOGINS`, rồi mở Quản lý học sinh. | Xem danh sách giáo viên, mã lớp và số học sinh từng lớp. Lọc theo lớp, xem tiến độ và điểm, đổi khối hoặc chuyển học sinh giữa các giáo viên. |
+| Học sinh | Đăng ký bằng tên đăng nhập, mật khẩu, họ tên hiển thị và lớp. | Mở Danh sách bài học, luyện tập và thi thử cả hai khối. Sổ học tập hiển thị tiến độ theo khối và điểm từng lượt đã nộp. |
+| Giáo viên | Mở Quản lý lớp và học sinh từ Góc học tập. | Xem danh sách, tiến độ và điểm ở cả 16 lớp. Tìm theo họ tên hoặc tên đăng nhập và chuyển học sinh giữa các lớp. |
+| Quản trị viên | Đăng nhập rồi mở Quản lý lớp và học sinh. | Quản lý cả 16 lớp, xem danh sách giáo viên và xếp lớp cho học sinh cũ trong mục Chưa xếp lớp. |
 | Khách | Chọn Dùng thử với tư cách khách ở Tài khoản, Góc học tập hoặc Phòng học. | Dùng học liệu hai khối, thi thử, xem Sổ học tập của phiên và tổ chức phòng chơi thử. Phiên kéo dài 24 giờ. |
 | Học sinh thi thử | Chọn khối, mở Thi thử, trả lời và xem lại trước khi nộp. | Làm đề 45 phút. Điểm được lưu vào sổ học tập. Khi đang mở đề, giao diện tự nộp lúc hết giờ. |
 | Học sinh ôn lại | Mở Sổ học tập sau một số lượt học. | Xem lịch sử và mở lại bài có tỉ lệ sai cao nhất trong các lượt đã nộp. |
 | Giáo viên | Tạo lượt chơi theo đội hoặc cá nhân, chiếu QR rồi bắt đầu. Học sinh quét mã hoặc nhập mã phòng, đặt tên và trả lời trên thiết bị riêng. | Màn hình giáo viên chiếu đề. Màn hình học sinh hiển thị các ô đáp án. Mười câu tự chuyển theo thời gian, có đủ mức biết, hiểu và vận dụng. Cuối lượt có bảng điểm và thống kê theo câu. |
-| Giáo viên theo dõi ở nhà | Cấp mã lớp cho học sinh rồi mở Sổ học tập. | Xem số bài đã nộp, tổng điểm và bài làm gần nhất của từng học sinh đang liên kết với mình. |
+
+Tài khoản học sinh đã tạo trước khi chuyển sang danh sách 16 lớp giữ nguyên tên đăng nhập, mật khẩu, bài đã nộp và điểm số. Học sinh mở Tài khoản để chọn lớp hoặc được quản trị viên xếp lớp.
 
 ## Thiết kế giao diện và nội dung
 
@@ -41,7 +42,7 @@ Trang chủ đặt bản đồ nổi Việt Nam trên nền ảnh Vịnh Hạ Lo
 
 Các lớp nền bổ sung dùng ảnh Đà Lạt từ bộ ảnh được cung cấp, bản đồ lịch sử trong *Scottish Geographical Magazine* (1886) và ảnh lớp học của Thúy Quỳnh Ngô. [Bản đồ lịch sử](https://commons.wikimedia.org/wiki/File:Indochina_map_1886.jpg) · [Ảnh lớp học](https://www.pexels.com/photo/empty-classroom-with-sunlight-streaming-through-windows-30105084/) · [Giấy phép Pexels](https://www.pexels.com/license/)
 
-Trang Bản đồ dùng các tờ trích từ bản chỉnh sửa 2025 của *Atlat Địa lí Việt Nam*, NXB Đại học Quốc gia Hà Nội. Có bản đồ hành chính 34 tỉnh/thành và các chuyên đề về biển, tự nhiên, dân số, kinh tế, giao thông và vùng. Bản đồ hành chính, biển đảo và các miền tự nhiên trình bày đủ hai trang gốc trong cùng một khung xem. Có thể cuộn, vuốt, thu phóng và mở ảnh đầy đủ. Các màn hình dùng Be Vietnam Pro cho chữ nội dung và Lora cho tiêu đề.
+Trang Bản đồ dùng các tờ trích từ bản chỉnh sửa 2025 của *Atlat Địa lí Việt Nam*, NXB Đại học Quốc gia Hà Nội. Có bản đồ hành chính 34 tỉnh/thành và các chuyên đề về biển, tự nhiên, dân số, kinh tế, giao thông và vùng. Bản đồ hành chính, biển đảo và các miền tự nhiên trình bày đủ hai trang gốc trong cùng một khung xem. Có thể cuộn, vuốt, thu phóng và mở ảnh đầy đủ. Góc nhìn 3D nghiêng tờ Atlat và hiển thị điểm chú thích có thể mở bằng chuột, bàn phím hoặc chạm. Bản đồ nổi Việt Nam cung cấp các lớp sáu vùng, 34 tỉnh/thành và 63 tỉnh/thành cùng ảnh và thông tin địa danh. Các màn hình dùng Be Vietnam Pro cho chữ nội dung và Lora cho tiêu đề.
 
 Câu trả lời ngắn hiển thị đơn vị cạnh ô nhập. Với vĩ độ, học sinh điền số độ và số phút vào hai ô. Máy chủ chấp nhận dấu phẩy hoặc dấu chấm thập phân.
 

@@ -7,6 +7,7 @@
   },
   "rewrites": [
     { "source": "/ban-do", "destination": "/map.html" },
+    { "source": "/ban-do-3d", "destination": "/map-3d.html" },
     { "source": "/hoc-tap", "destination": "/feature.html" },
     { "source": "/bai-hoc", "destination": "/feature.html" },
     { "source": "/tom-tat", "destination": "/feature.html" },

@@ -1,16 +1,17 @@
 import { all, one, hosted } from './storage.js';
 import { fail, lessons } from './learning.js';
+import { classGrade, schoolClasses, schoolGrades } from './public/school-classes.js';
 
 const adminLogins = new Set((process.env.ADMIN_LOGINS || '').split(';')
   .map(login=>login.trim().normalize('NFC').toLocaleLowerCase('vi')).filter(Boolean));
 export const isAdminLogin = login => adminLogins.has(login);
 const scoreValue = hosted ? "CAST(CAST(a.result AS JSON) ->> 'score' AS DOUBLE PRECISION)" : "json_extract(a.result,'$.score')";
-const grades = [8,9];
+const grades = schoolGrades;
 
-export async function learningProgress(id,teacherId) {
-  const owner = teacherId === undefined ? '' : ' AND EXISTS (SELECT 1 FROM users WHERE id=a.user_id AND teacher_id=?)';
-  const params = teacherId === undefined ? [id] : [id,teacherId];
-  const attempts = await all('SELECT grade,mode,lesson,date,result FROM attempts a WHERE user_id=? AND result IS NOT NULL'+owner+' ORDER BY date DESC,id DESC',...params);
+export async function learningProgress(id,assignedOnly=false) {
+  const scope = assignedOnly ? ' AND EXISTS (SELECT 1 FROM users WHERE id=a.user_id AND school_class IS NOT NULL)' : '';
+  const attempts = await all(`SELECT grade,mode,lesson,date,result FROM attempts a
+    WHERE user_id=? AND result IS NOT NULL${scope} ORDER BY date DESC,id DESC`,id);
   const books = new Map(grades.map(grade=>[grade,new Map(lessons(grade).filter(l=>l.questions.length).map(l=>[l.id,l.title]))]));
   const lessonsSeen = new Map(grades.map(grade=>[grade,new Set()]));
   const misses = new Map();
@@ -46,84 +47,60 @@ export async function learningProgress(id,teacherId) {
   return {attempts:history,progress,recommendation};
 }
 
-export function legacyClassResults(id) {
-  return all(`SELECT u.name,CAST(COUNT(a.id) AS INTEGER) attempts,
-    COALESCE(SUM(${scoreValue}),0) score,CAST(COUNT(a.id)*10 AS INTEGER) total,MAX(a.date) "lastDate",
-    (SELECT lesson FROM attempts WHERE user_id=u.id AND result IS NOT NULL ORDER BY date DESC LIMIT 1) "lastLesson"
-    FROM users u LEFT JOIN attempts a ON a.user_id=u.id AND a.result IS NOT NULL
-    WHERE u.teacher_id=? GROUP BY u.id ORDER BY u.name`,id);
-}
-
 const learner = "u.role='student' AND u.guest_until IS NULL";
-const studentProfile = 'u.id,u.name,u.grade,u.teacher_id "teacherId",t.name "teacherName",t.class_code "classCode"';
-const classJoin = 'FROM users u LEFT JOIN users t ON t.id=u.teacher_id';
+const studentProfile = 'u.id,u.name,u.login username,u.grade,u.school_class "className"';
 const pageSize = 25;
 
 export async function studentManagement(user,method,record,params,body) {
   if (!user) fail(401,'Hãy đăng nhập để tiếp tục.');
   if (user.role !== 'teacher') fail(403,'Tính năng này dành cho giáo viên và quản trị viên.');
-  const scope = learner + (user.isAdmin ? '' : ' AND u.teacher_id=?');
-  const owner = user.isAdmin ? [] : [user.id];
+  const scope = learner + (user.isAdmin ? '' : ' AND u.school_class IS NOT NULL');
   if (!record && method === 'GET') {
     const query = params.get('q')?.trim().normalize('NFC').toLocaleLowerCase('vi').slice(0,64) || '';
     const grade = Number(params.get('grade'));
-    const teacherFilter = params.get('teacherId');
+    const classFilter = params.get('className');
     const offset = Number(params.get('offset') || 0);
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 2147483647) fail(400,'Trang danh sách không hợp lệ.');
     const conditions = [scope];
-    const args = [...owner];
+    const args = [];
     if (query) {
-      conditions.push("u.login LIKE ? ESCAPE '!'");
-      args.push('%'+query.replace(/[!%_]/g,'!$&')+'%');
+      conditions.push("(u.login LIKE ? ESCAPE '!' OR u.name_search LIKE ? ESCAPE '!')");
+      const pattern = '%'+query.replace(/[!%_]/g,'!$&')+'%';
+      args.push(pattern,pattern);
     }
     if (grades.includes(grade)) { conditions.push('u.grade=?'); args.push(grade); }
-    if (teacherFilter && user.isAdmin) {
-      if (teacherFilter === 'unassigned') conditions.push('u.teacher_id IS NULL');
-      else {
-        const teacherId = Number(teacherFilter);
-        if (!Number.isSafeInteger(teacherId) || teacherId < 1 || teacherId > 2147483647) fail(400,'Lớp của giáo viên không hợp lệ.');
-        conditions.push('u.teacher_id=?');
-        args.push(teacherId);
-      }
+    if (classFilter === 'unassigned' && user.isAdmin) conditions.push('u.school_class IS NULL');
+    else if (classFilter) {
+      if (!classGrade(classFilter)) fail(400,'Lớp không hợp lệ.');
+      conditions.push('u.school_class=?');
+      args.push(classFilter);
     }
     const rows = await all(`SELECT ${studentProfile},
       (SELECT CAST(COUNT(*) AS INTEGER) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL) attempts,
       (SELECT AVG(${scoreValue}) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL AND a.mode='exam') "averageExam",
       (SELECT MAX(a.date) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL) "lastDate"
-      ${classJoin} WHERE ${conditions.join(' AND ')} ORDER BY u.login,u.id LIMIT ? OFFSET ?`,...args,pageSize+1,offset);
-    const teachers = user.isAdmin ? await all(`SELECT t.id,t.name,t.class_code "classCode",
-      (SELECT CAST(COUNT(*) AS INTEGER) FROM users u WHERE ${learner} AND u.teacher_id=t.id) "studentCount"
-      FROM users t WHERE t.role='teacher' AND t.class_code IS NOT NULL ORDER BY t.login,t.id`) : [];
-    return {students:rows.slice(0,pageSize),teachers,next:rows.length>pageSize ? offset+pageSize : null};
+      FROM users u WHERE ${conditions.join(' AND ')} ORDER BY COALESCE(u.name_search,u.login),u.id LIMIT ? OFFSET ?`,...args,pageSize+1,offset);
+    const counts = new Map((await all(`SELECT u.school_class "className",CAST(COUNT(*) AS INTEGER) count
+      FROM users u WHERE ${scope} GROUP BY u.school_class`)).map(row=>[row.className,row.count]));
+    const classes = schoolClasses.map(name=>({name,grade:classGrade(name),studentCount:counts.get(name) || 0}));
+    const teachers = user.isAdmin ? await all("SELECT name,login username FROM users WHERE role='teacher' AND site_admin=0 ORDER BY login,id") : [];
+    return {students:rows.slice(0,pageSize),classes,teachers,unassigned:user.isAdmin ? counts.get(null) || 0 : null,
+      next:rows.length>pageSize ? offset+pageSize : null};
   }
   if (!record) fail(405,'Phương thức không hợp lệ.');
   const id = Number(record);
   if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) fail(404,'Không tìm thấy học sinh.');
   if (method === 'POST') {
-    const fields = [];
-    const values = [];
-    if (Object.hasOwn(body,'grade')) {
-      if (!grades.includes(body.grade)) fail(400,'Hãy chọn lớp 8 hoặc lớp 9.');
-      fields.push('grade=?');
-      values.push(body.grade);
-    }
-    if (Object.hasOwn(body,'teacherId')) {
-      const {teacherId} = body;
-      if (teacherId !== null) {
-        if (!user.isAdmin) fail(403,'Học sinh tham gia lớp bằng mã giáo viên.');
-        if (!Number.isSafeInteger(teacherId) || teacherId < 1 || teacherId > 2147483647 ||
-            !await one("SELECT id FROM users WHERE id=? AND role='teacher' AND class_code IS NOT NULL",teacherId)) fail(400,'Không tìm thấy lớp của giáo viên.');
-      }
-      fields.push('teacher_id=?');
-      values.push(teacherId);
-    }
-    if (!fields.length) fail(400,'Chưa có thông tin thay đổi.');
-    const saved = await one(`UPDATE users AS u SET ${fields.join(',')} WHERE ${scope} AND u.id=? RETURNING id`,...values,...owner,id);
+    const {className} = body;
+    const grade = classGrade(className);
+    if (!grade && !(user.isAdmin && className === null)) fail(400,'Hãy chọn một lớp hợp lệ.');
+    const saved = await one(`UPDATE users AS u SET school_class=?,grade=COALESCE(?,grade)
+      WHERE ${scope} AND u.id=? RETURNING id`,className,grade,id);
     if (!saved) fail(404,'Không tìm thấy học sinh trong phạm vi quản lý.');
     return {id:saved.id};
   }
   if (method !== 'GET') fail(405,'Phương thức không hợp lệ.');
-  const student = await one(`SELECT ${studentProfile} ${classJoin} WHERE ${scope} AND u.id=?`,...owner,id);
+  const student = await one(`SELECT ${studentProfile} FROM users u WHERE ${scope} AND u.id=?`,id);
   if (!student) fail(404,'Không tìm thấy học sinh trong phạm vi quản lý.');
-  return {student,...await learningProgress(id,user.isAdmin ? undefined : user.id)};
+  return {student,...await learningProgress(id,!user.isAdmin)};
 }

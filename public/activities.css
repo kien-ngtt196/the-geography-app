@@ -228,9 +228,19 @@
 #activity .act-student-row strong, #activity .act-student-row b { overflow-wrap: anywhere; }
 #activity .act-teacher-directory { margin-block: 14px 18px; }
 #activity .act-teacher-directory summary { cursor: pointer; font-weight: 700; }
-#activity .act-teacher-directory .act-students { max-height: 17rem; overflow: auto; padding: 2px; }
-#activity .act-teacher-row { grid-template-columns: minmax(0,2fr) minmax(0,1fr) auto; align-items: center; }
+#activity .act-teacher-directory ul { max-height: 16rem; overflow: auto; margin-bottom: 0; }
+#activity .act-class-group { margin-bottom: 16px; }
+#activity .act-class-group h2 { margin: 0 0 7px; }
+#activity .act-class-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(88px,1fr)); gap: 7px; }
+#activity .act-class-views { display: flex; flex-wrap: wrap; margin-bottom: 16px; }
+#activity .act-class-grid button {
+  display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 42px; padding: 6px 9px;
+  border: 1px solid #bacaaf; border-radius: 8px; color: #24533f; background: #fbfbf4; font: 650 .78rem var(--sans);
+}
+#activity .act-class-grid small { min-width: 1.15rem; padding: 1px 4px; border-radius: 5px; background: #e7eddf; color: #2b5644; text-align: center; }
+#activity .act-class-grid button:hover { background: #e6efde; }
+#activity .act-class-grid button[aria-pressed=true] { background: #2d5c47; color: #fff; border-color: #2d5c47; }
 @media (max-width: 540px) {
-  #activity .act-student-row:not(.act-teacher-row) { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  #activity .act-student-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   #activity .act-grade-progress { grid-template-columns: 1fr; }
 }

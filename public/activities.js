@@ -1,4 +1,5 @@
 import { beginLoading, loadingMarkup, watchMedia } from './loading.js';
+import { classGrade, schoolClasses, schoolGrades } from './school-classes.js';
 
 const dialog = document.getElementById('activity');
 const styles = document.createElement('link');
@@ -11,7 +12,7 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 })[char]);
 const titles = {
   practice: 'Luyện tập', exam: 'Thi thử', progress: 'Sổ học tập',
-  classroom: 'Phòng học', account: 'Tài khoản', students:'Quản lý học sinh'
+  classroom: 'Phòng học', account: 'Tài khoản', students:'Quản lý lớp và học sinh'
 };
 const activityStickers = {practice:'book',exam:'compass',progress:'photos',classroom:'mountains',account:'globe',students:'book'};
 const formatScore = value => Number(value).toLocaleString('vi-VN', {maximumFractionDigits: 2});
@@ -20,6 +21,9 @@ const drafts = new Map();
 const byId = id => dialog.querySelector('#' + id);
 const enc = encodeURIComponent;
 const esc = escapeHtml;
+const classOptions = selected => schoolGrades.map(grade=>`<optgroup label="Khối ${grade}">
+  ${schoolClasses.filter(name=>classGrade(name)===grade).map(name=>
+    `<option value="${name}" ${name===selected ? 'selected' : ''}>Lớp ${name}</option>`).join('')}</optgroup>`).join('');
 
 async function api(path, data) {
   const response = await fetch('/api/' + path, data === undefined ? {cache:'no-store'} : {
@@ -78,38 +82,36 @@ function accountPage(register = false) {
       action('logout', logout);
       return;
     }
-    const role = user.isAdmin ? 'Quản trị viên' : user.role === 'teacher' ? 'Giáo viên' : user.grade ? 'Học sinh lớp ' + user.grade : 'Học sinh';
-    const gradeForm = user.role === 'student' && !user.grade ? '<form id="set-grade" class="act-form"><label>Khối lớp<select name="grade"><option value="8">Lớp 8</option><option value="9">Lớp 9</option></select></label><button class="act-btn">Lưu khối lớp</button></form>' : '';
-    const classInfo = user.isAdmin && !user.classCode ? '' : `<dt>Mã lớp</dt><dd>${esc(user.classCode || 'Chưa tham gia lớp')}</dd>`;
-    const accountAction = user.isAdmin ? 'Quản lý lớp và học sinh' : user.role === 'teacher' ? 'Quản lý học sinh' : 'Sổ học tập';
-    view(user.name, `<dl class="act-data"><dt>Vai trò</dt><dd>${role}</dd>${classInfo}</dl>${gradeForm}${user.role === 'student' ? '<form id="class-code" class="act-form"><label>Tham gia lớp bằng mã giáo viên cung cấp<input name="classCode" required maxlength="32"></label><button class="act-btn">Lưu lớp</button></form>' : ''}<div class="act-actions"><a class="act-btn" href="${user.role === 'teacher' ? '/quan-ly-hoc-sinh' : '/so-hoc-tap'}">${accountAction}</a>${button('logout','Đăng xuất',true)}</div>`, 'Tài khoản');
-    if (gradeForm) submit('set-grade', async () => {
-      const result = await api('student-grade', Object.fromEntries(new FormData(byId('set-grade'))));
+    const student = user.role === 'student';
+    const role = user.isAdmin ? 'Quản trị viên' : student ? 'Học sinh' : 'Giáo viên';
+    const classInfo = student ? `<dt>Lớp</dt><dd>${esc(user.className || 'Chưa chọn lớp')}</dd>` : '';
+    const classForm = student && !user.className ? `<form id="choose-class" class="act-form">
+      <label>Lớp<select name="className" required><option value="">Chọn lớp của bạn</option>${classOptions()}</select></label>
+      <button class="act-btn">Lưu lớp</button></form>` : '';
+    view(user.name, `<dl class="act-data"><dt>Tên đăng nhập</dt><dd>${esc(user.username)}</dd><dt>Vai trò</dt><dd>${role}</dd>${classInfo}</dl>${classForm}
+      <div class="act-actions"><a class="act-btn" href="${student ? '/so-hoc-tap' : '/quan-ly-hoc-sinh'}">${student ? 'Sổ học tập' : titles.students}</a>${button('logout','Đăng xuất',true)}</div>`, 'Tài khoản');
+    if (classForm) submit('choose-class', async () => {
+      const result = await api('class', Object.fromEntries(new FormData(byId('choose-class'))));
       user = result.user;
-      window.dispatchEvent(new Event('study:account'));
-      if (returnTo) { const next = returnTo; returnTo = null; await openActivity(...next); }
-      else location.assign('/hoc-tap');
-    });
-    if (user.role === 'student') submit('class-code', async () => {
-      await api('class', Object.fromEntries(new FormData(byId('class-code'))));
-      user = (await api('me')).user; accountPage();
+      accountPage();
     });
     action('logout', logout);
     return;
   }
   view(register ? 'Tạo tài khoản' : 'Đăng nhập', `<form id="credentials" class="act-form">
-    <label>Tên đăng nhập<input name="name" autocomplete="username" required maxlength="64"></label>
+    <label>Tên đăng nhập<input name="username" autocomplete="username" required maxlength="64"></label>
     <label>Mật khẩu<input name="password" type="password" autocomplete="${register ? 'new-password' : 'current-password'}" ${register ? 'minlength="8"' : ''} required></label>
-    ${register ? `<label>Vai trò<select name="role"><option value="student">Học sinh</option><option value="teacher">Giáo viên</option></select></label><label id="grade-label">Khối lớp<select name="grade" required><option value="">Chọn khối lớp</option><option value="8">Lớp 8</option><option value="9">Lớp 9</option></select></label><label id="class-label">Mã lớp do giáo viên cung cấp (nếu có)<input name="classCode" maxlength="32"></label><label id="teacher-key" hidden>Mã đăng kí dành cho giáo viên<input name="teacherKey" type="password" autocomplete="off" disabled required></label>` : ''}
+    ${register ? `<label>Họ và tên hiển thị<input name="displayName" autocomplete="name" required maxlength="64"></label>
+    <label>Vai trò<select name="role"><option value="student">Học sinh</option><option value="teacher">Giáo viên</option></select></label>
+    <label id="class-label">Lớp<select name="className" required><option value="">Chọn lớp</option>${classOptions()}</select></label>
+    <label id="teacher-key" hidden>Mã đăng kí dành cho giáo viên<input name="teacherKey" type="password" autocomplete="off" disabled required></label>` : ''}
     <button class="act-btn">${register ? 'Tạo tài khoản' : 'Đăng nhập'}</button></form>
     <div class="act-actions"><button type="button" class="act-link" id="switch-account">${register ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng kí'}</button>
     ${button('guest-login','Dùng thử với tư cách khách',true)}</div>`);
   const form = byId('credentials');
   if (register) form.elements.role.onchange = () => {
     byId('class-label').hidden = form.elements.role.value === 'teacher';
-    byId('grade-label').hidden = byId('class-label').hidden;
-    form.elements.grade.disabled = byId('grade-label').hidden;
-    form.elements.classCode.disabled = byId('class-label').hidden;
+    form.elements.className.disabled = byId('class-label').hidden;
     byId('teacher-key').hidden = form.elements.role.value !== 'teacher';
     form.elements.teacherKey.disabled = byId('teacher-key').hidden;
   };
@@ -331,77 +333,69 @@ async function progressPage(token) {
   attachHistory(result.attempts);
   if (rec) action('recommend', () => location.assign('/luyen-tap?grade='+enc(rec.grade)+'&lesson='+enc(rec.id)));
 }
-async function studentList(token,state={grade:'',query:'',offset:0},notice='') {
+async function studentList(token,state={className:'',query:'',offset:0}) {
   if (!user) {
-    view('Quản lý học sinh', `<p>Đăng nhập bằng tài khoản giáo viên hoặc quản trị viên.</p>${button('staff-login','Đăng nhập')}`);
+    view(titles.students, `<p>Đăng nhập bằng tài khoản giáo viên hoặc quản trị viên.</p>${button('staff-login','Đăng nhập')}`);
     action('staff-login',()=>{ returnTo=['students',{}]; return openActivity('account'); });
     return;
   }
   if (user.role!=='teacher') {
-    view('Quản lý học sinh','<p>Tính năng dành cho giáo viên và quản trị viên.</p><a class="act-btn" href="/so-hoc-tap">Mở Sổ học tập của tôi</a>');
+    view(titles.students,'<p>Tính năng dành cho giáo viên và quản trị viên.</p><a class="act-btn" href="/so-hoc-tap">Mở Sổ học tập của tôi</a>');
     return;
   }
-  const params = new URLSearchParams({grade:state.grade,q:state.query,offset:state.offset});
-  if (user.isAdmin && state.teacherId) params.set('teacherId',state.teacherId);
+  const params = new URLSearchParams({className:state.className,q:state.query,offset:state.offset});
   const result = await api('students?'+params);
   if (!current(token)) return;
-  const directory = user.isAdmin ? `<details class="act-teacher-directory" ${state.teacherId ? '' : 'open'}>
-    <summary>Giáo viên và mã lớp (${result.teachers.length})</summary>
-    <ul class="act-students">${result.teachers.map(teacher=>`<li><button type="button" class="act-student-row act-teacher-row" data-teacher="${teacher.id}">
-      <span><strong>${esc(teacher.name)}</strong><small>Mã lớp ${esc(teacher.classCode || '—')}</small></span>
-      <span><b>${teacher.studentCount}</b><small>Học sinh</small></span><span>Xem lớp</span>
-    </button></li>`).join('')}</ul></details>` : '';
-  const classFilter = user.isAdmin ? `<label>Lớp của giáo viên<select name="teacherId">
-    <option value="">Tất cả lớp</option><option value="unassigned" ${state.teacherId === 'unassigned' ? 'selected' : ''}>Chưa xếp lớp</option>
-    ${result.teachers.map(teacher=>`<option value="${teacher.id}" ${String(teacher.id) === state.teacherId ? 'selected' : ''}>${esc(teacher.name)} · ${esc(teacher.classCode || '—')}</option>`).join('')}</select></label>` : '';
+  const classButton = (name,label,count) => `<button type="button" data-class="${esc(name)}" aria-pressed="${state.className===name}">
+    <span>${esc(label)}</span>${count === undefined ? '' : `<small aria-label="${count} học sinh">${count}</small>`}</button>`;
+  const directory = schoolGrades.map(grade=>`<section class="act-class-group" aria-labelledby="class-grade-${grade}">
+    <h2 id="class-grade-${grade}">Khối ${grade}</h2><div class="act-class-grid">${result.classes.filter(item=>item.grade===grade)
+      .map(item=>classButton(item.name,'Lớp '+item.name,item.studentCount)).join('')}</div></section>`).join('');
+  const teachers = user.isAdmin ? `<details class="act-teacher-directory"><summary>Tài khoản giáo viên (${result.teachers.length})</summary>
+    <ul>${result.teachers.map(teacher=>`<li>${esc(teacher.name)} <small>· ${esc(teacher.username)}</small></li>`).join('')}</ul></details>` : '';
+  const listTitle = state.className === 'unassigned' ? 'Học sinh chưa xếp lớp' : state.className ? 'Học sinh lớp '+state.className : 'Danh sách học sinh';
   const rows = result.students.map(student=>`<li><button type="button" data-student="${student.id}" class="act-student-row">
-    <span><strong>${esc(student.name)}</strong><small>${student.grade ? 'Lớp '+student.grade : 'Chưa có khối'} · ${esc(student.teacherName || 'Chưa xếp lớp')}</small></span>
+    <span><strong>${esc(student.name)}</strong><small>${student.className ? 'Lớp '+esc(student.className) : 'Chưa xếp lớp'} · ${esc(student.username)}</small></span>
     <span><small>Bài đã nộp</small><b>${student.attempts}</b></span><span><small>Điểm thi TB</small><b>${examScore(student.averageExam)}</b></span>
     <span><small>Lần nộp gần nhất</small><b>${reportDate(student.lastDate)}</b></span>
     </button></li>`).join('');
-  view(user.isAdmin ? 'Quản lý lớp và học sinh' : 'Quản lý học sinh', `<p>${user.isAdmin ? 'Xem danh sách giáo viên, chọn lớp và mở hồ sơ học tập của từng học sinh.' : 'Học sinh đã tham gia lớp bằng mã '+esc(user.classCode)+'.'}</p>
-    ${notice ? `<p role="status" class="act-note">${esc(notice)}</p>` : ''}
-    ${directory}
-    <form id="find-students" class="act-report-filters"><label>Tên học sinh<input type="search" name="query" maxlength="64" value="${esc(state.query)}"></label>
-    <label>Khối lớp<select name="grade"><option value="">Tất cả khối</option>${gradeOptions(state.grade)}</select></label>${classFilter}<button class="act-btn">Tìm học sinh</button></form>
+  view(titles.students, `${directory}<div class="act-class-grid act-class-views">${classButton('',user.isAdmin ? 'Tất cả học sinh' : 'Tất cả lớp')}
+    ${user.isAdmin ? classButton('unassigned','Chưa xếp lớp',result.unassigned) : ''}</div>${teachers}
+    <h2>${esc(listTitle)}</h2>
+    <form id="find-students" class="act-report-filters"><label>Họ tên hoặc tên đăng nhập<input type="search" name="query" maxlength="64" value="${esc(state.query)}"></label>
+    <button class="act-btn">Tìm học sinh</button></form>
     ${rows ? `<ul class="act-students">${rows}</ul>` : '<p>Chưa có học sinh phù hợp với điều kiện tìm kiếm.</p>'}
     <div class="act-actions">${state.offset>0 ? button('prev-students','Trang trước',true) : ''}${result.next!==null ? button('next-students','Trang sau',true) : ''}</div>`, user.name);
   submit('find-students',()=>{
     const form = byId('find-students').elements;
-    return studentList(token,{grade:form.grade.value,query:form.query.value,teacherId:form.teacherId?.value,offset:0});
+    return studentList(token,{...state,query:form.query.value,offset:0});
   });
-  dialog.querySelectorAll('[data-teacher]').forEach(control=>{
-    control.onclick = perform(()=>studentList(token,{grade:'',query:'',teacherId:control.dataset.teacher,offset:0}));
+  dialog.querySelectorAll('[data-class]').forEach(control=>{
+    control.onclick = perform(()=>studentList(token,{className:control.dataset.class,query:'',offset:0}));
   });
   if (state.offset>0) action('prev-students',()=>studentList(token,{...state,offset:Math.max(0,state.offset-25)}));
   if (result.next!==null) action('next-students',()=>studentList(token,{...state,offset:result.next}));
   dialog.querySelectorAll('[data-student]').forEach(control=>{
-    control.onclick = perform(()=>studentDetail(token,Number(control.dataset.student),state,result.teachers));
+    control.onclick = perform(()=>studentDetail(token,Number(control.dataset.student),state));
   });
 }
-async function studentDetail(token,id,state,teachers,notice='') {
+async function studentDetail(token,id,state,notice='') {
   const {student,progress,attempts} = await api('students/'+id);
   if (!current(token)) return;
-  const assignments = user.isAdmin ? teachers.map(teacher=>`<option value="${teacher.id}" ${teacher.id===student.teacherId ? 'selected' : ''}>${esc(teacher.name)} · ${esc(teacher.classCode)}</option>`).join('') :
-    `<option value="${student.teacherId}" selected>${esc(student.teacherName)} · ${esc(student.classCode)}</option>`;
   view(student.name, `${button('back-students','Quay về danh sách',true)}
     ${notice ? `<p role="status" class="act-note">${esc(notice)}</p>` : ''}
-    <form id="edit-student" class="act-report-filters act-edit-student"><label>Khối lớp<select name="grade"><option value="">Chưa có khối</option>${gradeOptions(student.grade)}</select></label>
-    <label>Lớp của giáo viên<select name="teacherId"><option value="">Chưa xếp lớp</option>${assignments}</select></label><button class="act-btn">Lưu thay đổi</button></form>
-    ${progressMarkup(progress)}${historyMarkup()}`, 'Hồ sơ học sinh');
+    <form id="edit-student" class="act-report-filters act-edit-student"><label>Lớp<select name="className">
+    ${user.isAdmin ? '<option value="">Chưa xếp lớp</option>' : ''}${classOptions(student.className)}</select></label>
+    <button class="act-btn">Lưu thay đổi</button></form>
+    ${progressMarkup(progress)}${historyMarkup()}`, student.username);
   attachHistory(attempts);
   action('back-students',()=>studentList(token,state));
   submit('edit-student',async ()=>{
     const form = byId('edit-student').elements;
-    const changes = {};
-    const grade = Number(form.grade.value) || null;
-    const teacherId = Number(form.teacherId.value) || null;
-    if (grade && grade!==student.grade) changes.grade = grade;
-    if (teacherId!==student.teacherId) changes.teacherId = teacherId;
-    if (!Object.keys(changes).length) return error('Chưa có thông tin thay đổi.');
-    await api('students/'+id,changes);
-    if (!user.isAdmin && teacherId===null) return studentList(token,{...state,offset:0},'Đã đưa học sinh ra khỏi lớp.');
-    await studentDetail(token,id,state,teachers,'Đã lưu thông tin học sinh.');
+    const className = form.className.value || null;
+    if (className===student.className) return error('Chưa có thay đổi về lớp.');
+    await api('students/'+id,{className});
+    await studentDetail(token,id,state,'Đã cập nhật lớp.');
   });
 }
 

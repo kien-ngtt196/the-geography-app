@@ -159,8 +159,12 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   await stranger('attempts/'+sample.id+'/submit',{answers:{}},404);
   const {user} = await teacher('register',{name:'Giáo viên thử',password:'example123',role:'teacher',teacherKey:process.env.TEACHER_KEY});
   await guest('catalog?grade=8',undefined,401);
-  const registered = await student('register',{name:'Học sinh thử',password:'example123',role:'student',grade:9,classCode:user.classCode});
-  await student8('register',{name:'Học sinh lớp 8',password:'example123',role:'student',grade:8,classCode:user.classCode});
+  await stranger('register',{username:'invalid',displayName:'Học sinh',password:'example123',role:'student',className:'9/9'},400);
+  await stranger('register',{username:'invalid',password:'example123',role:'student',className:'9/1'},400);
+  const registered = await student('register',{username:'trial9',displayName:'Học sinh thử',password:'example123',role:'student',className:'9/1'});
+  assert.equal(registered.user.name,'Học sinh thử');
+  assert.equal(registered.user.username,'trial9');
+  await student8('register',{username:'trial8',displayName:'Học sinh lớp 8',password:'example123',role:'student',className:'8/8'});
   assert.equal((await student8('me')).user.grade,8);
   await guest('chapters?grade=8',undefined,401);
   await teacher('chapters?grade=7',undefined,400);
@@ -204,7 +208,7 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   const crossGradeProgress = await student8('progress');
   assert.deepEqual(new Set(crossGradeProgress.attempts.map(a=>a.grade)),new Set([8,9]));
   assert.ok(crossGradeProgress.progress.every(row=>row.reviewed===0));
-  await student8('student-grade',{grade:9},403);
+  await student8('class',{className:'9/2'},409);
   const midterm=await student('attempts',{grade:9,mode:'exam',examPaper:'midterm1'});
   assert.equal(midterm.questions[0].id,'hk1_9_I_1');
   assert.ok(midterm.questions.every(q=>!('answer' in q) && !('acceptedAnswers' in q)));
@@ -219,37 +223,41 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   const practice=await student('attempts',{grade:9,lessonId:'g9_l5',mode:'practice'});
   await student('attempts/'+practice.id+'/submit',{answers:{}});
   assert.equal((await student('progress')).recommendation.id,'g9_l5');
-  assert.equal((await teacher('progress')).students.find(s=>s.name==='Học sinh thử').attempts,2);
+  assert.equal((await teacher('students?className=9%2F1')).students.find(s=>s.name==='Học sinh thử').attempts,2);
   await student('logout',{});
-  await student('login',{name:'Học sinh thử',password:'example123'});
+  await student('login',{username:'TRIAL9',password:'example123'});
   assert.equal((await student('progress')).attempts.length,2);
-  await t.test('Học sinh có sổ cá nhân và quyền quản lý theo phạm vi lớp',async ()=>{
+  await t.test('Mọi giáo viên quản lý các lớp cố định và học sinh cũ giữ bài đã làm',async ()=>{
     const id = registered.user.id;
     const otherTeacher = browser(), admin = browser(), demo = browser();
     const second = await otherTeacher('register',{name:'Giáo viên lớp khác',password:'example123',role:'teacher',teacherKey:process.env.TEACHER_KEY});
     const adminUser = await admin('register',{name:'Quản trị thử',password:'example123',role:'teacher',teacherKey:process.env.TEACHER_KEY});
     assert.equal(adminUser.user.isAdmin,true);
     const standalone = browser();
-    await standalone('register',{name:provisionedName,password:'example123',role:'student',grade:9},409);
+    await standalone('register',{username:provisionedName,displayName:'Học sinh',password:'example123',role:'student',className:'9/1'},409);
     await standalone('login',{name:provisionedName,password:'invalid-password'},401);
     const {user:standaloneUser} = await standalone('login',{name:provisionedName,password:provisionedPassword});
     assert.equal(standaloneUser.isAdmin,true);
-    assert.equal(standaloneUser.classCode,'');
+    assert.equal(standaloneUser.className,null);
     const standaloneRoster = await standalone('students');
     assert.ok(standaloneRoster.students.some(s=>s.id===id));
-    assert.ok(!standaloneRoster.teachers.some(s=>s.id===standaloneUser.id));
-    await standalone('students/'+id,{teacherId:standaloneUser.id},400);
+    assert.ok(!standaloneRoster.teachers.some(s=>s.name===standaloneUser.name));
+    await standalone('students/'+id,{className:'9/9'},400);
     await standalone('logout',{});
     assert.deepEqual((await standalone('login',{name:provisionedName,password:provisionedPassword})).user,standaloneUser);
     await demo('guest-login',{});
     await stranger('students',undefined,401);
     await demo('students',undefined,403);
     await student('students',undefined,403);
-    await student('students/'+id,{grade:8},403);
-    assert.equal((await otherTeacher('students')).students.length,0);
-    await otherTeacher('students/'+id,undefined,404);
-    await otherTeacher('students/'+id,{grade:8},404);
-    const matching = await teacher('students?grade=9&q='+encodeURIComponent('Học sinh thử'));
+    await student('students/'+id,{className:'8/1'},403);
+    const school = await otherTeacher('students');
+    assert.equal(school.classes.length,16);
+    assert.equal(school.classes.find(item=>item.name==='8/8').studentCount,1);
+    assert.equal(school.classes.find(item=>item.name==='9/1').studentCount,1);
+    assert.equal(school.classes.find(item=>item.name==='9/8').studentCount,0);
+    assert.equal(school.students.length,2);
+    assert.equal((await otherTeacher('students/'+id)).student.className,'9/1');
+    const matching = await teacher('students?className=9%2F1&q='+encodeURIComponent('HỌC SINH THỬ'));
     assert.deepEqual(matching.students.map(s=>s.id),[id]);
     assert.equal(matching.students[0].averageExam,10);
     const individual = await teacher('students/'+id);
@@ -258,29 +266,25 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     assert.deepEqual(individual.progress,own.progress);
     assert.equal(own.progress.find(row=>row.grade===9).exams,1);
     assert.equal(own.attempts.find(row=>row.mode==='exam').objectiveScore,7);
-    await teacher('students/'+id,{teacherId:second.user.id},403);
+    await teacher('students/'+id,{className:null},400);
     const global = await admin('students');
     assert.ok(global.students.some(s=>s.id===id));
-    assert.deepEqual(global.teachers.find(s=>s.id===second.user.id),{
-      id:second.user.id,name:second.user.name,classCode:second.user.classCode,studentCount:0
+    assert.deepEqual(global.teachers.find(s=>s.username===second.user.username),{
+      name:second.user.name,username:second.user.username
     });
-    assert.equal(global.teachers.find(s=>s.id===user.id).studentCount,2);
-    assert.deepEqual((await teacher('students?teacherId='+second.user.id)).teachers,[]);
-    assert.equal((await otherTeacher('students?teacherId='+user.id)).students.length,0);
-    assert.equal((await admin('students?teacherId='+second.user.id)).students.length,0);
-    assert.deepEqual((await admin('students?teacherId='+user.id+'&grade=9')).students.map(s=>s.id),[id]);
-    await admin('students?teacherId=abc',undefined,400);
+    assert.deepEqual(school.teachers,[]);
+    assert.deepEqual((await otherTeacher('students?className=9%2F1&q=trial9')).students.map(s=>s.id),[id]);
+    await admin('students?className=abc',undefined,400);
     assert.ok(!global.students.some(s=>s.name==='Khách'));
-    await admin('students/'+id,{teacherId:second.user.id,grade:8});
-    await teacher('students/'+id,undefined,404);
-    assert.equal((await otherTeacher('students/'+id)).student.grade,8);
-    await otherTeacher('students/'+id,{teacherId:null});
+    await otherTeacher('students/'+id,{className:'8/1'});
+    assert.equal((await teacher('students/'+id)).student.grade,8);
+    assert.equal((await teacher('students?className=9%2F1')).students.length,0);
+    await admin('students/'+id,{className:null});
     await otherTeacher('students/'+id,undefined,404);
-    assert.equal((await admin('students/'+id)).student.teacherId,null);
-    assert.ok((await admin('students?teacherId=unassigned')).students.some(s=>s.id===id));
-    assert.ok(!(await admin('students?teacherId='+second.user.id)).students.some(s=>s.id===id));
-    await admin('students/'+id,{teacherId:user.id,grade:9});
-    assert.equal((await student('me')).user.classCode,user.classCode);
+    assert.equal((await admin('students/'+id)).student.className,null);
+    assert.ok((await admin('students?className=unassigned')).students.some(s=>s.id===id));
+    assert.equal((await student('class',{className:'9/1'})).user.className,'9/1');
+    assert.equal((await student('me')).user.grade,9);
     assert.deepEqual((await student('progress')).attempts,own.attempts);
     await demo('logout',{});
   });
@@ -357,8 +361,7 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     assert.notEqual(demoUser.id,otherUser.id);
     assert.deepEqual((await demo('guest-login',{})).user,demoUser);
     await student('guest-login',{},409);
-    await demo('class',{classCode:user.classCode},403);
-    await demo('student-grade',{grade:8},403);
+    await demo('class',{className:'8/1'},403);
     await demo(room+'/next',{},403);
     for (const grade of [8,9]) {
       assert.ok((await demo('catalog?grade='+grade)).lessons.length);
@@ -369,7 +372,6 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
       await demo('attempts/'+assessment.id+'/submit',{answers:{}});
     }
     const demoProgress = await demo('progress');
-    assert.deepEqual(demoProgress.students,[]);
     assert.deepEqual(new Set(demoProgress.attempts.map(a=>a.grade)),new Set([8,9]));
     assert.deepEqual((await other('progress')).attempts,[]);
     const demoRoom = 'rooms/'+(await demo('rooms',{grade:8,teamMode:true})).code;

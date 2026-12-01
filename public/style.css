@@ -337,12 +337,12 @@ i svg { width: 1.1rem; height: 1.1rem; }
 }
 .feature-band-study::before { inset: 0 auto 0 0; }
 .feature-band-room {
-  --band-photo: url("/scenery/classroom.webp");
-  --band-photo-width: 860px;
-  --band-backdrop: url("/scenery/sunlit-classroom.jpg");
-  --band-backdrop-position: center 61%;
-  --band-backdrop-tint: #392f1d8c;
+  --band-photo: url("/scenery/classroom-wallpaper.webp");
+  --band-photo-width: 100%;
+  --band-position: center 54%;
 }
+.feature-band-room::before { mask-image: none; }
+.feature-band-room::after { background: linear-gradient(90deg,#12261cdd,#17251c91 46%,#17251c1c); }
 @media (width > 940px) {
   .feature-band {
     background-image: linear-gradient(var(--band-backdrop-tint),var(--band-backdrop-tint)),var(--band-backdrop);
