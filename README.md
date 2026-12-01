@@ -24,7 +24,7 @@ Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã 
 | Khách | Rê chuột, chạm hoặc dùng bàn phím chọn vùng. | Xem ảnh SGK và tóm tắt từng vùng trong cửa sổ thông tin. |
 | Học sinh | Chọn khối khi đăng ký, nhập mã lớp nếu giáo viên cung cấp, rồi mở Góc học tập. | Mở Danh sách bài học, luyện tập và thi thử cả hai khối. Sổ học tập hiển thị tiến độ theo khối và điểm từng lượt đã nộp. |
 | Giáo viên | Mở Quản lý học sinh từ Góc học tập. | Tìm, lọc, đổi khối hoặc đưa học sinh ra khỏi lớp. Xem tiến độ và điểm của từng học sinh đã tham gia lớp. |
-| Quản trị viên | Đăng nhập bằng tài khoản giáo viên có trong `ADMIN_LOGINS`. | Xem học sinh của tất cả lớp, kể cả học sinh chưa xếp lớp, và chuyển học sinh giữa các giáo viên. |
+| Quản trị viên | Đăng nhập bằng tài khoản giáo viên có trong `ADMIN_LOGINS`, rồi mở Quản lý học sinh. | Xem danh sách giáo viên, mã lớp và số học sinh từng lớp. Lọc theo lớp, xem tiến độ và điểm, đổi khối hoặc chuyển học sinh giữa các giáo viên. |
 | Khách | Chọn Dùng thử với tư cách khách ở Tài khoản, Góc học tập hoặc Phòng học. | Dùng học liệu hai khối, thi thử, xem Sổ học tập của phiên và tổ chức phòng chơi thử. Phiên kéo dài 24 giờ. |
 | Học sinh thi thử | Chọn khối, mở Thi thử, trả lời và xem lại trước khi nộp. | Làm đề 45 phút. Điểm được lưu vào sổ học tập. Khi đang mở đề, giao diện tự nộp lúc hết giờ. |
 | Học sinh ôn lại | Mở Sổ học tập sau một số lượt học. | Xem lịch sử và mở lại bài có tỉ lệ sai cao nhất trong các lượt đã nộp. |

@@ -226,7 +226,11 @@
 #activity .act-student-row:hover { background: #e3efdf; border-color: #7aa189; }
 #activity .act-student-row small { display: block; margin-top: 3px; font-size: .76rem; }
 #activity .act-student-row strong, #activity .act-student-row b { overflow-wrap: anywhere; }
+#activity .act-teacher-directory { margin-block: 14px 18px; }
+#activity .act-teacher-directory summary { cursor: pointer; font-weight: 700; }
+#activity .act-teacher-directory .act-students { max-height: 17rem; overflow: auto; padding: 2px; }
+#activity .act-teacher-row { grid-template-columns: minmax(0,2fr) minmax(0,1fr) auto; align-items: center; }
 @media (max-width: 540px) {
-  #activity .act-student-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  #activity .act-student-row:not(.act-teacher-row) { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   #activity .act-grade-progress { grid-template-columns: 1fr; }
 }

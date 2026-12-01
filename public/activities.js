@@ -340,22 +340,36 @@ async function studentList(token,state={grade:'',query:'',offset:0},notice='') {
     return;
   }
   const params = new URLSearchParams({grade:state.grade,q:state.query,offset:state.offset});
+  if (user.isAdmin && state.teacherId) params.set('teacherId',state.teacherId);
   const result = await api('students?'+params);
   if (!current(token)) return;
+  const directory = user.isAdmin ? `<details class="act-teacher-directory" ${state.teacherId ? '' : 'open'}>
+    <summary>Giáo viên và mã lớp (${result.teachers.length})</summary>
+    <ul class="act-students">${result.teachers.map(teacher=>`<li><button type="button" class="act-student-row act-teacher-row" data-teacher="${teacher.id}">
+      <span><strong>${esc(teacher.name)}</strong><small>Mã lớp ${esc(teacher.classCode || '—')}</small></span>
+      <span><b>${teacher.studentCount}</b><small>Học sinh</small></span><span>Xem lớp</span>
+    </button></li>`).join('')}</ul></details>` : '';
+  const classFilter = user.isAdmin ? `<label>Lớp của giáo viên<select name="teacherId">
+    <option value="">Tất cả lớp</option><option value="unassigned" ${state.teacherId === 'unassigned' ? 'selected' : ''}>Chưa xếp lớp</option>
+    ${result.teachers.map(teacher=>`<option value="${teacher.id}" ${String(teacher.id) === state.teacherId ? 'selected' : ''}>${esc(teacher.name)} · ${esc(teacher.classCode || '—')}</option>`).join('')}</select></label>` : '';
   const rows = result.students.map(student=>`<li><button type="button" data-student="${student.id}" class="act-student-row">
     <span><strong>${esc(student.name)}</strong><small>${student.grade ? 'Lớp '+student.grade : 'Chưa có khối'} · ${esc(student.teacherName || 'Chưa xếp lớp')}</small></span>
     <span><small>Bài đã nộp</small><b>${student.attempts}</b></span><span><small>Điểm thi TB</small><b>${examScore(student.averageExam)}</b></span>
     <span><small>Lần nộp gần nhất</small><b>${reportDate(student.lastDate)}</b></span>
     </button></li>`).join('');
-  view('Quản lý học sinh', `<p>${user.isAdmin ? 'Danh sách học sinh của tất cả các lớp, gồm cả học sinh chưa xếp lớp.' : 'Học sinh đã tham gia lớp bằng mã '+esc(user.classCode)+'.'}</p>
+  view(user.isAdmin ? 'Quản lý lớp và học sinh' : 'Quản lý học sinh', `<p>${user.isAdmin ? 'Xem danh sách giáo viên, chọn lớp và mở hồ sơ học tập của từng học sinh.' : 'Học sinh đã tham gia lớp bằng mã '+esc(user.classCode)+'.'}</p>
     ${notice ? `<p role="status" class="act-note">${esc(notice)}</p>` : ''}
+    ${directory}
     <form id="find-students" class="act-report-filters"><label>Tên học sinh<input type="search" name="query" maxlength="64" value="${esc(state.query)}"></label>
-    <label>Khối lớp<select name="grade"><option value="">Tất cả khối</option>${gradeOptions(state.grade)}</select></label><button class="act-btn">Tìm học sinh</button></form>
+    <label>Khối lớp<select name="grade"><option value="">Tất cả khối</option>${gradeOptions(state.grade)}</select></label>${classFilter}<button class="act-btn">Tìm học sinh</button></form>
     ${rows ? `<ul class="act-students">${rows}</ul>` : '<p>Chưa có học sinh phù hợp với điều kiện tìm kiếm.</p>'}
     <div class="act-actions">${state.offset>0 ? button('prev-students','Trang trước',true) : ''}${result.next!==null ? button('next-students','Trang sau',true) : ''}</div>`, user.name);
   submit('find-students',()=>{
     const form = byId('find-students').elements;
-    return studentList(token,{grade:form.grade.value,query:form.query.value,offset:0});
+    return studentList(token,{grade:form.grade.value,query:form.query.value,teacherId:form.teacherId?.value,offset:0});
+  });
+  dialog.querySelectorAll('[data-teacher]').forEach(control=>{
+    control.onclick = perform(()=>studentList(token,{grade:'',query:'',teacherId:control.dataset.teacher,offset:0}));
   });
   if (state.offset>0) action('prev-students',()=>studentList(token,{...state,offset:Math.max(0,state.offset-25)}));
   if (result.next!==null) action('next-students',()=>studentList(token,{...state,offset:result.next}));

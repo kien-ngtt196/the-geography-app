@@ -67,6 +67,7 @@ export async function studentManagement(user,method,record,params,body) {
   if (!record && method === 'GET') {
     const query = params.get('q')?.trim().normalize('NFC').toLocaleLowerCase('vi').slice(0,64) || '';
     const grade = Number(params.get('grade'));
+    const teacherFilter = params.get('teacherId');
     const offset = Number(params.get('offset') || 0);
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 2147483647) fail(400,'Trang danh sách không hợp lệ.');
     const conditions = [scope];
@@ -76,12 +77,23 @@ export async function studentManagement(user,method,record,params,body) {
       args.push('%'+query.replace(/[!%_]/g,'!$&')+'%');
     }
     if (grades.includes(grade)) { conditions.push('u.grade=?'); args.push(grade); }
+    if (teacherFilter && user.isAdmin) {
+      if (teacherFilter === 'unassigned') conditions.push('u.teacher_id IS NULL');
+      else {
+        const teacherId = Number(teacherFilter);
+        if (!Number.isSafeInteger(teacherId) || teacherId < 1 || teacherId > 2147483647) fail(400,'Lớp của giáo viên không hợp lệ.');
+        conditions.push('u.teacher_id=?');
+        args.push(teacherId);
+      }
+    }
     const rows = await all(`SELECT ${studentProfile},
       (SELECT CAST(COUNT(*) AS INTEGER) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL) attempts,
       (SELECT AVG(${scoreValue}) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL AND a.mode='exam') "averageExam",
       (SELECT MAX(a.date) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL) "lastDate"
       ${classJoin} WHERE ${conditions.join(' AND ')} ORDER BY u.login,u.id LIMIT ? OFFSET ?`,...args,pageSize+1,offset);
-    const teachers = user.isAdmin ? await all("SELECT id,name,class_code \"classCode\" FROM users WHERE role='teacher' ORDER BY login,id") : [];
+    const teachers = user.isAdmin ? await all(`SELECT t.id,t.name,t.class_code "classCode",
+      (SELECT CAST(COUNT(*) AS INTEGER) FROM users u WHERE ${learner} AND u.teacher_id=t.id) "studentCount"
+      FROM users t WHERE t.role='teacher' ORDER BY t.login,t.id`) : [];
     return {students:rows.slice(0,pageSize),teachers,next:rows.length>pageSize ? offset+pageSize : null};
   }
   if (!record) fail(405,'Phương thức không hợp lệ.');

@@ -243,7 +243,15 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     await teacher('students/'+id,{teacherId:second.user.id},403);
     const global = await admin('students');
     assert.ok(global.students.some(s=>s.id===id));
-    assert.ok(global.teachers.some(s=>s.id===second.user.id));
+    assert.deepEqual(global.teachers.find(s=>s.id===second.user.id),{
+      id:second.user.id,name:second.user.name,classCode:second.user.classCode,studentCount:0
+    });
+    assert.equal(global.teachers.find(s=>s.id===user.id).studentCount,2);
+    assert.deepEqual((await teacher('students?teacherId='+second.user.id)).teachers,[]);
+    assert.equal((await otherTeacher('students?teacherId='+user.id)).students.length,0);
+    assert.equal((await admin('students?teacherId='+second.user.id)).students.length,0);
+    assert.deepEqual((await admin('students?teacherId='+user.id+'&grade=9')).students.map(s=>s.id),[id]);
+    await admin('students?teacherId=abc',undefined,400);
     assert.ok(!global.students.some(s=>s.name==='Khách'));
     await admin('students/'+id,{teacherId:second.user.id,grade:8});
     await teacher('students/'+id,undefined,404);
@@ -251,6 +259,8 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     await otherTeacher('students/'+id,{teacherId:null});
     await otherTeacher('students/'+id,undefined,404);
     assert.equal((await admin('students/'+id)).student.teacherId,null);
+    assert.ok((await admin('students?teacherId=unassigned')).students.some(s=>s.id===id));
+    assert.ok(!(await admin('students?teacherId='+second.user.id)).students.some(s=>s.id===id));
     await admin('students/'+id,{teacherId:user.id,grade:9});
     assert.equal((await student('me')).user.classCode,user.classCode);
     assert.deepEqual((await student('progress')).attempts,own.attempts);
