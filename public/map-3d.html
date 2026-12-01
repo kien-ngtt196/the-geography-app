@@ -37,12 +37,21 @@
       </div>
       <div class="map-viewport" id="relief-viewport" aria-busy="true">
         <svg id="geomap" viewBox="100 3 665 548" aria-label="Lược đồ tương tác các vùng Việt Nam"></svg>
+        <div class="map-pin-layer" id="map-pin-layer" role="group" aria-label="Địa danh"></div>
         <div class="map-compass" aria-hidden="true"><b>B</b><svg viewBox="0 0 30 38"><path d="M15 1 24 29 15 24 6 29Z" fill="#faf9e9" stroke="#405a4c" stroke-width="1.4"/><path d="M15 1 15 24 6 29Z" fill="#405a4c"/></svg></div>
         <div class="map-camera" aria-label="Thu phóng bản đồ">
           <button type="button" id="zoom-in" aria-label="Phóng to">+</button>
           <button type="button" id="zoom-out" aria-label="Thu nhỏ">−</button>
           <button type="button" id="zoom-reset" aria-label="Xem lại toàn Việt Nam">↺</button>
         </div>
+        <section class="map-place-popup" id="place-popup" aria-labelledby="place-title" hidden>
+          <button type="button" id="place-close" class="map-place-close" aria-label="Đóng thông tin địa danh">×</button>
+          <figure class="map-place-photo" id="place-photo" hidden><img id="place-image" alt=""><figcaption id="place-credit"></figcaption></figure>
+          <div class="map-place-body">
+            <div aria-live="polite"><h2 id="place-title"></h2><p class="map-place-locality" id="place-locality"></p><p id="place-summary"></p></div>
+            <div class="map-place-links" id="place-links"></div>
+          </div>
+        </section>
         <div class="atlas-state" id="relief-state"><span class="loading-status" role="status"><span class="loading-ring" aria-hidden="true"></span>Đang tải bản đồ nổi…</span></div>
       </div>
       <div class="legend" id="legend" aria-label="Chọn vùng địa lí"></div>
@@ -51,12 +60,11 @@
         <p>Lớp 63 đơn vị dùng đường ranh <a href="https://maps.pispace.eu/data/vietnam/" target="_blank" rel="noreferrer">Natural Earth qua PiSpace</a>. Lớp sáu vùng dùng ranh giới tổng quát từ <a href="https://www.geoboundaries.org/" target="_blank" rel="noreferrer">geoBoundaries</a> và <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>. Các đường ranh, vị trí điểm và độ cao dùng để minh họa trong học tập.</p>
       </details>
     </section>
-    <aside class="map-info" aria-label="Thông tin vùng và địa danh">
-      <p id="map-info-hint">Rê chuột để xem thông tin. Bấm vào một điểm hoặc khu vực để giữ nội dung ở đây.</p>
+    <aside class="map-info" aria-label="Thông tin vùng">
+      <p id="map-info-hint">Rê chuột hoặc chọn một vùng để xem ảnh và thông tin về vùng đó.</p>
       <section id="region-popup" aria-labelledby="region-title" hidden>
-        <figure class="region-photo" id="place-photo"><img id="photo" alt=""><figcaption id="photo-credit"></figcaption></figure>
+        <figure class="region-photo" id="region-photo"><img id="photo" alt=""><figcaption id="photo-credit"></figcaption></figure>
         <div class="region-body" aria-live="polite"><h2 id="region-title"></h2><p id="region-summary"></p></div>
-        <div class="place-links" id="place-links"></div>
         <section class="map-details" id="map-details" aria-labelledby="detail-title" hidden>
           <header><h3 id="detail-title"></h3></header>
           <div class="detail-grid" id="detail-sections"></div>

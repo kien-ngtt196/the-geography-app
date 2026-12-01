@@ -1,6 +1,5 @@
 import { regions } from './geography.js';
 import { loadingMarkup } from './loading.js';
-import { atlasAnnotations } from './atlas-annotations.js';
 
 const sheets = [
   ['Hành chính và biển đảo',[
@@ -39,16 +38,10 @@ const minus = byId('atlas-minus');
 const plus = byId('atlas-plus');
 const fit = byId('atlas-fit');
 const original = byId('atlas-original');
-const tilt = byId('atlas-tilt');
-const workspace = byId('atlas-workspace');
-const annotations = byId('atlas-annotations');
-const anchorList = byId('atlas-anchor-list');
-const annotation = byId('atlas-annotation');
 const lowerLimit = .75;
 const upperLimit = 6;
 const clamp = (value,low,high) => Math.max(low,Math.min(high,value));
 let zoom=1, ratio=0, revision=0;
-let tilted = params.get('goc') === '3d';
 
 for (const [name,group] of sheets) {
   const options = document.createElement('optgroup');
@@ -73,78 +66,6 @@ function sizeSheet(keepCenter=false) {
   fit.disabled = zoom===1;
 }
 
-function renderAnnotations(id,image,title) {
-  const paper = document.createElement('div');
-  paper.className = 'atlas-paper';
-  paper.append(image);
-  let pinned = -1;
-  const controls = [];
-  const points = atlasAnnotations[id];
-  const show = index => {
-    const point = points[index];
-    const heading = document.createElement('h3');
-    const summary = document.createElement('p');
-    heading.textContent = point?.[2] ?? 'Chú thích trên bản đồ';
-    summary.textContent = point?.[3] ?? 'Rê chuột hoặc chọn một điểm để đọc chi tiết.';
-    annotation.replaceChildren(heading,summary);
-    controls.forEach(({marker,entry},i)=>{
-      marker.dataset.active = String(i===index);
-      entry.dataset.active = String(i===index);
-      marker.setAttribute('aria-pressed',String(i===pinned));
-      entry.setAttribute('aria-pressed',String(i===pinned));
-    });
-  };
-  for (const [index,[x,y,label]] of points.entries()) {
-    const marker = document.createElement('button');
-    const entry = document.createElement('button');
-    marker.className = 'atlas-anchor';
-    marker.style.left = x+'%';
-    marker.style.top = y+'%';
-    marker.setAttribute('aria-label',label);
-    marker.textContent = index+1;
-    entry.textContent = `${index+1}. ${label}`;
-    for (const control of [marker,entry]) {
-      control.type = 'button';
-      control.setAttribute('aria-controls','atlas-annotation');
-      control.addEventListener('pointerenter', event=>{ if (event.pointerType==='mouse') show(index); });
-      control.addEventListener('pointerleave',()=>show(pinned));
-      control.addEventListener('focus',()=>show(index));
-      control.addEventListener('blur',()=>show(pinned));
-      control.addEventListener('click',()=>{
-        pinned = pinned===index ? -1 : index;
-        show(pinned);
-        if (pinned!==index) return;
-        if (control===entry && zoom>1) {
-          const target = marker.getBoundingClientRect();
-          const bounds = viewport.getBoundingClientRect();
-          viewport.scrollBy(target.left-bounds.left-viewport.clientWidth/2,target.top-bounds.top-viewport.clientHeight/2);
-        }
-        if (control===marker && matchMedia('(max-width: 760px) and (pointer: coarse)').matches) {
-          annotation.scrollIntoView({block:'nearest'});
-        }
-      });
-      control.addEventListener('keydown',event=>{
-        if (event.key!=='Escape') return;
-        pinned = -1;
-        show(pinned);
-      });
-    }
-    controls.push({marker,entry});
-    paper.append(marker);
-  }
-  anchorList.replaceChildren(...controls.map(({entry})=>entry));
-  frame.replaceChildren(paper);
-  annotations.setAttribute('aria-label','Chi tiết bản đồ '+title);
-  show(pinned);
-}
-
-function updateTilt() {
-  tilt.setAttribute('aria-pressed',String(tilted));
-  workspace.classList.toggle('is-tilted',tilted && ratio>0);
-  annotations.hidden = !tilted || !ratio;
-  sizeSheet(zoom>1);
-}
-
 async function showSheet(id,save=true) {
   const token = ++revision;
   const {title,file,pages} = items.get(id);
@@ -157,10 +78,8 @@ async function showSheet(id,save=true) {
   state.innerHTML = loadingMarkup('Đang tải bản đồ…');
   state.hidden = false;
   minus.disabled = plus.disabled = fit.disabled = true;
-  tilt.disabled = true;
   zoom=1;
   ratio=0;
-  updateTilt();
   if (save) {
     for (const old of ['vung','to','diem']) params.delete(old);
     params.set('lop',id);
@@ -173,10 +92,9 @@ async function showSheet(id,save=true) {
   try {
     await image.decode();
     if (token!==revision) return;
-    renderAnnotations(id,image,title);
+    frame.replaceChildren(image);
     ratio = image.naturalWidth/image.naturalHeight;
-    tilt.disabled = false;
-    updateTilt();
+    sizeSheet();
     original.href = src;
     original.hidden = false;
     state.hidden = true;
@@ -193,15 +111,11 @@ select.onchange=()=>showSheet(select.value);
 minus.onclick=()=>{ zoom=clamp(zoom-.5,lowerLimit,upperLimit); sizeSheet(true); };
 plus.onclick=()=>{ zoom=clamp(zoom+.5,lowerLimit,upperLimit); sizeSheet(true); };
 fit.onclick=()=>{ zoom=1; sizeSheet(); };
-tilt.onclick=()=>{
-  tilted = !tilted;
-  if (tilted) params.set('goc','3d');
-  else params.delete('goc');
-  params.set('lop',select.value);
-  history.replaceState(history.state,'',location.pathname+'?'+params);
-  updateTilt();
-};
 new ResizeObserver(()=>sizeSheet(zoom>1)).observe(viewport);
 const region = regions.findIndex(item=>item.photo===params.get('vung'));
 const requested = params.get('lop');
+if (params.has('goc')) {
+  params.delete('goc');
+  history.replaceState(history.state,'',location.pathname+(params.size ? '?'+params : '')+location.hash);
+}
 showSheet(items.has(requested) ? requested : region>=0 ? regionSheets[region] : requested==='regions' ? 'bac-bo' : 'hanh-chinh',false);

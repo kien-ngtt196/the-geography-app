@@ -2,11 +2,12 @@ import { regions, svg } from './geography.js';
 import { places, regionalDetails } from './map-data.js';
 import { extraPlaces } from './map-places.js';
 import { loadingMarkup } from './loading.js';
+import { createPlaceMarkers } from './relief-places.js';
 
 const map = document.querySelector('#geomap');
 const legend = document.querySelector('#legend');
 const panel = document.querySelector('#region-popup');
-const picture = document.querySelector('#place-photo');
+const picture = document.querySelector('#region-photo');
 const photo = document.querySelector('#photo');
 const viewToggle = document.querySelector('#view-toggle');
 const mapViewport = document.querySelector('.map-viewport');
@@ -23,24 +24,15 @@ const catalog = [...featured,...extraPlaces];
 const regionEntries = regions.map((region,index)=>({
   kind:'region',region:index,name:region.name,locality:'Vùng địa lí',keywords:region.short
 }));
-const placeEntries = catalog.map(place=>({...place,kind:'place'}));
+const placeMarkers = createPlaceMarkers(mapViewport,catalog,markerPosition);
 let zoom = 1;
-let markerLayer;
+let mapScene;
 let selected;
 let locked;
 let credits = [];
 let hideTimer;
 let layer = params.has('vung') ? 'regions' : Object.hasOwn(layerNames,params.get('lop')) ? params.get('lop') : 'regions';
 let terrain, provinces = {};
-
-function appendLink(target,text,href) {
-  const link = document.createElement('a');
-  link.textContent = text;
-  link.href = href;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  target.append(link);
-}
 
 function renderDetails(regionIndex) {
   const profile = regionalDetails[regionIndex];
@@ -68,7 +60,6 @@ function renderDetails(regionIndex) {
 function showEntry(entry) {
   clearTimeout(hideTimer);
   selected = entry;
-  map.classList.toggle('has-selected-place',locked?.kind === 'place');
   panel.hidden = !entry;
   document.querySelector('#map-info-hint').hidden = !!entry;
   document.querySelectorAll('[data-region]').forEach(control=>{
@@ -79,31 +70,21 @@ function showEntry(entry) {
   if (!entry) return;
 
   const region = regions[entry.region];
-  const place = entry.kind === 'place' ? entry : null;
   const credit = credits[entry.region];
-  const imagePath = place ? place.image : featured[entry.region]?.image;
+  const imagePath = featured[entry.region]?.image;
   picture.hidden = !imagePath;
   if (imagePath && photo.getAttribute('src') !== imagePath) photo.src = imagePath;
-  photo.alt = place?.name || credit?.caption || region?.name || '';
-  const sourceText = place?.credit || ((!place || place.textbookPhoto) && credit
-    ? credit.caption+' · SGK '+credit.grade+', hình '+credit.figure+', tr. '+credit.page : '');
+  photo.alt = credit?.caption || region?.name || '';
+  const sourceText = credit ? `${credit.caption} · SGK ${credit.grade}, hình ${credit.figure}, tr. ${credit.page}` : '';
   document.querySelector('#photo-credit').textContent = sourceText;
   document.querySelector('#region-title').textContent = entry.name;
-  document.querySelector('#region-summary').textContent = place
-    ? place.note || [place.locality,region?.name].filter(Boolean).join(' · ')
-    : region?.summary || entry.locality;
-
-  const links = document.querySelector('#place-links');
-  links.replaceChildren();
-  if (place) {
-    if (place.source) appendLink(links,place.photoSource || place.license ? 'Nguồn ảnh' : 'Tìm hiểu thêm',place.source);
-    if (place.license) appendLink(links,'Giấy phép ảnh',place.license);
-  }
+  document.querySelector('#region-summary').textContent = region?.summary || entry.locality;
   if (region) renderDetails(entry.region);
   else details.hidden = true;
 }
 
 function select(entry) {
+  placeMarkers.close();
   locked = entry;
   showEntry(entry);
   if (zoom > 1) setZoom(zoom);
@@ -118,8 +99,8 @@ function showLayer(value) {
   layerCaption.textContent = layerNames[value];
   if (terrain) map.setAttribute('aria-label',layerNames[value]);
   legend.hidden = value !== 'regions';
-  if (locked && locked.kind !== 'place') locked = undefined;
-  if (selected && selected.kind !== 'place') showEntry(undefined);
+  locked = undefined;
+  if (selected) showEntry(undefined);
   if (terrain) draw(terrain);
   setZoom(zoom);
 }
@@ -139,7 +120,6 @@ function regionControl(element,entry) {
   element.dataset.region = entry.region ?? '';
   element.dataset.entry = entry.name;
   element.dataset.kind = entry.kind;
-  if (entry.kind === 'place') element.dataset.place = 'true';
   element.setAttribute('aria-controls','region-popup');
   element.setAttribute('aria-expanded','false');
   element.addEventListener('pointerenter',event=>{
@@ -186,24 +166,25 @@ function setZoom(level) {
   const h = height/zoom;
   let centerX = left+width/2;
   let centerY = top+height/2;
-  const target = selected?.coordinates ? selected : featured[selected?.region];
-  if (target && markerLayer) {
+  const target = placeMarkers.place || (selected?.coordinates ? selected : featured[selected?.region]);
+  if (target && mapScene) {
     const [x,y] = markerPosition(target);
     const viewMatrix = map.getCTM();
-    const markerMatrix = markerLayer.getCTM();
+    const markerMatrix = mapScene.getCTM();
     const matrix = viewMatrix && markerMatrix && viewMatrix.inverse().multiply(markerMatrix);
     if (matrix) ({x:centerX,y:centerY} = new DOMPoint(x,y).matrixTransform(matrix));
   }
   const x = Math.min(Math.max(centerX-w/2,left),left+width-w);
   const y = Math.min(Math.max(centerY-h/2,top),top+height-h);
   map.setAttribute('viewBox', [x,y,w,h].join(' '));
-  map.classList.toggle('is-zoomed',zoom >= 1.5);
+  placeMarkers.layout(mapScene,zoom);
   document.querySelector('#zoom-out').disabled = zoom === 1;
   document.querySelector('#zoom-in').disabled = zoom === maxZoom;
 }
 document.querySelector('#zoom-in').onclick = () => setZoom(zoom+.5);
 document.querySelector('#zoom-out').onclick = () => setZoom(zoom-.5);
 document.querySelector('#zoom-reset').onclick = () => {
+  placeMarkers.close();
   locked = undefined;
   showEntry(undefined);
   setZoom(1);
@@ -213,7 +194,7 @@ const pinToggle = document.querySelector('#pin-toggle');
 pinToggle.onclick = () => {
   const visible = pinToggle.getAttribute('aria-pressed') !== 'true';
   pinToggle.setAttribute('aria-pressed',String(visible));
-  if (markerLayer) markerLayer.classList.toggle('hide-pins',!visible);
+  placeMarkers.setEnabled(visible);
 };
 
 function draw(terrain) {
@@ -278,20 +259,8 @@ function draw(terrain) {
   for (const [x,y] of [[580,224],[589,228],[574,231],[596,429],[607,434],[614,422]]) {
     scene.append(svg('circle',{cx:x,cy:y,r:2.2,fill:'#648663','pointer-events':'none'}));
   }
-  markerLayer = svg('g',{class:'map-markers'});
-  markerLayer.classList.toggle('hide-pins',pinToggle.getAttribute('aria-pressed') !== 'true');
-  placeEntries.filter(place=>place.coordinates).forEach(place => {
-    const [x,y] = markerPosition(place);
-    const marker = svg('g',{transform:'translate('+x+' '+y+')',class:'map-marker',tabindex:0,role:'button','aria-label':place.name});
-    if (place.overview) marker.dataset.overview = 'true';
-    marker.append(svg('circle',{r:12,fill:'transparent'}));
-    marker.append(svg('circle',{r:5,class:'map-marker-dot'}));
-    marker.append(svg('text',{x:8,y:4,class:'map-marker-label'},place.name));
-    regionControl(marker,place);
-    markerLayer.append(marker);
-  });
-  scene.append(markerLayer);
   map.append(scene);
+  mapScene = scene;
   if (selected) showEntry(selected);
 }
 viewToggle.onclick = () => {
@@ -299,7 +268,12 @@ viewToggle.onclick = () => {
   viewToggle.setAttribute('aria-pressed',String(now3D));
   viewToggle.textContent = now3D ? 'Góc nhìn 3D' : 'Góc nhìn 2D';
   mapViewport.classList.toggle('map-flat',!now3D);
+  placeMarkers.layout(mapScene,zoom);
 };
+map.addEventListener('transitionend',event=>{
+  if (event.target===mapScene && event.propertyName==='transform') placeMarkers.layout(mapScene,zoom);
+});
+new ResizeObserver(()=>placeMarkers.layout(mapScene,zoom)).observe(mapViewport);
 
 async function loadMapData() {
   mapViewport.setAttribute('aria-busy','true');
@@ -332,6 +306,7 @@ async function loadMapData() {
     if (terrain) {
       map.setAttribute('aria-label',layerNames[layer]);
       draw(terrain);
+      setZoom(zoom);
     }
   } else showLayer(layer);
   reliefState.hidden = true;
@@ -341,5 +316,6 @@ loadMapData();
 fetch('/atlas/regions/credits.json').then(response=>response.json()).then(data=>{
   credits = data;
   if (selected) showEntry(selected);
+  placeMarkers.setCredits(data);
 
 }).catch(()=>{});

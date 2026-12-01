@@ -263,11 +263,6 @@ i svg { width: 1.1rem; height: 1.1rem; }
 .map-camera { position: absolute; top: 12px; left: 10px; z-index: 2; display: grid; gap: 3px; }
 .map-camera button { border: 1px solid #284c40; width: 34px; height: 34px; border-radius: 7px; font-size: 1.23rem; background: #18342e; color: #fff5e0; }
 .map-camera button:disabled { opacity: .45; cursor: default; }
-.map-marker { cursor: pointer; }
-.map-marker:focus { outline: none; }
-.map-marker-dot { fill: #b2633c; stroke: #fff9dc; stroke-width: 2; }
-.map-marker:focus-visible .map-marker-dot,.map-marker[aria-expanded=true] .map-marker-dot { fill: #843024; stroke: #fff; stroke-width: 3; }
-.map-marker-label { display: none; font: 600 10px var(--sans); paint-order: stroke; stroke: #f5efda; stroke-width: 2.8; fill: #18342e; pointer-events: none; }
 .map-shell .region-card { color: var(--ink); }
 .region-more { margin-top: 7px; padding: 5px 9px; border-radius: 6px; background: #e6efdb; font-size: .8rem; font-weight: 600; }
 .map-details { margin: 17px 0 0; padding: 20px; background: #fffaf0; border: 1px solid #dedcc5; border-radius: 16px; }
@@ -439,13 +434,6 @@ i svg { width: 1.1rem; height: 1.1rem; }
 .map-info .detail-grid h4 { margin: 0; color: #20382e; font-size: .86rem; }
 .map-info .detail-grid p { font-size: .81rem; line-height: 1.52; }
 .map-info .detail-grid small { margin: 4px 3px 0; font-size: .73rem; }
-.place-links { display: flex; gap: 5px 9px; flex-wrap: wrap; margin: 0 15px 10px; font-size: .77rem; }
-.place-links:empty { display: none; }
-.map-marker circle { vector-effect: non-scaling-stroke; }
-#geomap:not(.has-selected-place) .hide-pins .map-marker,
-#geomap.has-selected-place .map-marker:not([aria-expanded=true]),
-#geomap:not(.is-zoomed) .map-marker:not([data-overview],[aria-expanded=true]) { display: none; }
-#geomap.is-zoomed:not(.has-selected-place) .map-marker:is(:hover,:focus-visible) .map-marker-label { display: block; }
 
 @media (hover: hover) {
   :where(button,select,summary,.hero-action,.account-btn,.text-button,.main-nav a,.grade-card a) {
@@ -469,7 +457,6 @@ i svg { width: 1.1rem; height: 1.1rem; }
   .map-camera button:enabled:hover { background: #397462; border-color: #eac288; }
   .popup-close:enabled:hover, .region-more:enabled:hover { background: #d5e4c8; }
   .map-surfaces > use:hover:not(:focus-visible), .hero-map [data-face]:hover:not(:focus-visible) { filter: saturate(1.35) brightness(1.22); stroke: #ffdb8c; stroke-width: 2.8; }
-  .map-marker:hover:not(:focus-visible) .map-marker-dot { fill: #843024; stroke: #ffd88a; stroke-width: 3; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .hero-map:hover .hero-map-scene { transform: matrix(1,.06,-.29,.91,81,3); }
