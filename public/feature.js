@@ -1,5 +1,6 @@
 import { pages } from './routes.js';
 import { openActivity, signInGuest } from './activities.js';
+import { beginLoading, loadingMarkup } from './loading.js';
 
 const url = new URL(location.href);
 const path = url.pathname.replace(/\/$/,'');
@@ -9,6 +10,7 @@ const progress = document.querySelector('#study-progress');
 const studyRole = document.querySelector('#study-role');
 const grid = document.querySelector('#study-grid');
 const featurePage = document.querySelector('.feature-page');
+const workspaceLoading = document.querySelector('#workspace-loading');
 
 function gradeCard(grade) {
   const card = document.createElement('section');
@@ -21,6 +23,7 @@ function gradeCard(grade) {
   return card;
 }
 async function learningPage() {
+  grid.innerHTML = '<div class="workspace-loading">'+loadingMarkup('Đang tải Góc học tập…')+'</div>';
   try {
     const response = await fetch('/api/me',{cache:'no-store'});
     if (!response.ok) throw new Error();
@@ -40,6 +43,7 @@ async function learningPage() {
       const feedback = message.querySelector('[role=alert]');
       guest.onclick = async () => {
         guest.disabled = true;
+        const stopLoading = beginLoading(guest);
         feedback.hidden = true;
         try {
           await signInGuest();
@@ -49,6 +53,7 @@ async function learningPage() {
           feedback.hidden = false;
         } finally {
           guest.disabled = false;
+          stopLoading();
         }
       };
     }
@@ -63,8 +68,15 @@ if (page) {
 }
 if (page?.mode === 'chapters') {
   document.querySelector('#workspace-parent').hidden = false;
-  import('./chapters.js').then(({showChapters})=>showChapters(document.querySelector('#chapters'),url));
+  import('./chapters.js').then(({showChapters})=>{
+    workspaceLoading.hidden = true;
+    return showChapters(document.querySelector('#chapters'),url);
+  }).catch(()=>{
+    workspaceLoading.hidden = false;
+    workspaceLoading.textContent = 'Chưa mở được Danh sách bài học. Hãy tải lại trang.';
+  });
 } else if (page?.mode) {
+  workspaceLoading.hidden = true;
   const mode = page.mode;
   document.querySelector('#workspace-parent').hidden = !['practice','exam','progress','students'].includes(mode);
   const room = url.searchParams.get('room');
@@ -74,6 +86,7 @@ if (page?.mode === 'chapters') {
     code:mode === 'classroom' && room ? room.trim().toUpperCase() : undefined
   });
 } else {
+  workspaceLoading.hidden = true;
   study.hidden = false;
   learningPage();
 }

@@ -1,10 +1,9 @@
 import { placeMedia } from './map-place-media.js';
 import { svg } from './geography.js';
+import { loadingMarkup, watchMedia } from './loading.js';
 
-const styles = document.createElement('link');
-styles.rel = 'stylesheet';
-styles.href = '/chapters.css';
-document.head.append(styles);
+const sentences = new Intl.Segmenter('vi',{granularity:'sentence'});
+const branchArt = ['compass','mountains','book','globe'];
 
 function element(tag,text,className) {
   const node = document.createElement(tag);
@@ -25,29 +24,48 @@ function showMindmap(lesson,grade) {
   const graph = element('div',null,'chapter-graph');
   graph.dataset.branches = lesson.branches.length;
   const hub = element('div',null,'chapter-hub');
+  const mapArt = element('img',null,'chapter-emblem');
+  mapArt.src = '/atlas/mindmap-viet-nam.svg';
+  mapArt.alt = '';
+  mapArt.width = 140;
+  mapArt.height = 232;
   const title = element('h2',lesson.name);
   title.id = 'lesson-title';
+  const badge = element('div',null,'chapter-title-badge');
+  badge.append(title,element('small','SGK lớp '+grade+' · tr. '+lesson.page));
   const [file,credit,source] = placeMedia[lesson.illustration.photo];
   const picture = element('img');
   picture.src = '/atlas/places/'+file+'.webp';
   picture.alt = lesson.illustration.caption;
-  picture.decoding = 'async';
-  const attribution = link('Ảnh minh họa',source);
+  picture.width = 69;
+  picture.height = 54;
+  const attribution = link('',source);
+  attribution.className = 'chapter-thumbnail loading-media';
   attribution.title = credit;
   attribution.target = '_blank';
   attribution.rel = 'noopener noreferrer';
-  hub.append(picture,title,element('small','SGK lớp '+grade+' · tr. '+lesson.page),attribution);
+  attribution.innerHTML = loadingMarkup('Ảnh…');
+  attribution.append(picture);
+  hub.append(mapArt,badge,attribution);
 
   const nodes = element('ul',null,'chapter-nodes');
   nodes.setAttribute('role','list');
   const lines = svg('svg',{class:'chapter-connections','aria-hidden':'true',focusable:'false'});
   lesson.branches.forEach(([heading,content,keyword],index)=>{
-    const card = element('li',null,'chapter-branch');
-    card.dataset.branch = String(index+1);
-    card.append(element('h3',heading));
-    if (keyword) card.append(element('strong',keyword));
-    card.append(element('p',content));
-    nodes.append(card);
+    const branch = element('li',null,'chapter-branch');
+    branch.dataset.branch = String(index+1);
+    const core = element('div',null,'chapter-branch-core');
+    const art = element('span',null,'feature-sticker chapter-branch-icon');
+    art.dataset.sticker = branchArt[index];
+    art.setAttribute('aria-hidden','true');
+    core.append(art,element('h3',heading));
+    const leaves = element('ul',null,'chapter-leaves');
+    const points = [...sentences.segment(content)].flatMap(({segment})=>segment.trim().split(/(?<=;)\s+/u)).filter(Boolean);
+    if (points.length>3) points.splice(2,points.length-2,points.slice(2).join(' '));
+    if (keyword) points.unshift(keyword);
+    for (const point of points) leaves.append(element('li',point));
+    branch.append(core,leaves);
+    nodes.append(branch);
   });
   graph.append(lines,hub,nodes);
   diagram.append(graph);
@@ -60,21 +78,33 @@ function showMindmap(lesson,grade) {
 }
 
 function observeMindmap(graph) {
-  const hub = graph.querySelector('.chapter-hub');
+  const hub = graph.querySelector('.chapter-title-badge');
   const cards = [...graph.querySelectorAll('.chapter-branch')];
   const canvas = graph.querySelector('svg');
   const observer = new ResizeObserver(()=>{
     const frame = graph.getBoundingClientRect();
     const root = hub.getBoundingClientRect();
-    const midY = root.top-frame.top+root.height/2;
+    const middle = box => box.top-frame.top+box.height/2;
+    const curve = (x1,y1,x2,y2,bend)=>'M'+x1+' '+y1+' C'+bend+' '+y1+' '+bend+' '+y2+' '+x2+' '+y2;
     const paths = cards.map((card,index)=>{
-      const box = card.getBoundingClientRect();
+      const heading = card.querySelector('h3').getBoundingClientRect();
       const left = index%2===0;
-      const fromX = (left ? root.left : root.right)-frame.left;
-      const toX = (left ? box.right : box.left)-frame.left;
-      const toY = box.top-frame.top+box.height/2;
-      const bend = (fromX+toX)/2;
-      return svg('path',{d:'M'+fromX+' '+midY+' C'+bend+' '+midY+' '+bend+' '+toY+' '+toX+' '+toY,'data-branch':index+1});
+      const direction = left ? -1 : 1;
+      const rootX = (left ? root.left : root.right)-frame.left-direction*6;
+      const rootY = middle(root)+(index<2 ? -15 : 15);
+      const coreX = (left ? heading.right : heading.left)-frame.left;
+      const branchY = middle(heading);
+      const coreEnd = (left ? heading.left : heading.right)-frame.left;
+      const branch = svg('g',{'data-branch':index+1});
+      branch.append(svg('path',{class:'mind-trunk',d:curve(rootX,rootY,coreX,branchY,(rootX+coreX)/2)}));
+      for (const leaf of card.querySelectorAll('.chapter-leaves li')) {
+        const box = leaf.getBoundingClientRect();
+        const end = (left ? box.right : box.left)-frame.left+direction*(-5);
+        const y = middle(box);
+        branch.append(svg('path',{class:'mind-twig',d:curve(coreEnd,branchY,end,y,(coreEnd+end)/2)}));
+        branch.append(svg('path',{class:'mind-arrow',d:'M'+(end-direction*5)+' '+(y-4)+' L'+end+' '+y+' L'+(end-direction*5)+' '+(y+4)}));
+      }
+      return branch;
     });
     canvas.setAttribute('viewBox','0 0 '+frame.width+' '+frame.height);
     canvas.replaceChildren(...paths);
@@ -97,8 +127,8 @@ export async function showChapters(target,url) {
   }
   heading.append(element('h1','Danh sách bài học'),tabs);
   target.hidden = false;
-  const status = element('p','Đang tải bài học…','chapter-status');
-  status.setAttribute('role','status');
+  const status = element('p',null,'chapter-status');
+  status.innerHTML = loadingMarkup('Đang tải bài học…');
   target.replaceChildren(heading,status);
   try {
     const response = await fetch('/api/chapters?grade='+grade,{cache:'no-store'});
@@ -136,6 +166,7 @@ export async function showChapters(target,url) {
       }
       observer?.disconnect();
       article.replaceChildren(...showMindmap(lesson,grade));
+      watchMedia(article);
       observer = observeMindmap(article.querySelector('.chapter-graph'));
       if (moveFocus) {
         url.searchParams.delete('chuong');

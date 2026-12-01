@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#173d37">
   <title>Bản đồ Việt Nam · Atlat Việt</title>
-  <meta name="description" content="Tra cứu bản đồ hành chính, tự nhiên và kinh tế trong Atlat Địa lí Việt Nam 2025.">
+  <meta name="description" content="Xem bản đồ hành chính, tự nhiên và kinh tế trong Atlat Địa lí Việt Nam 2025.">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/atlas-reader.css">
   <link rel="icon" href="/atlas/mark.svg">
@@ -15,37 +15,28 @@
 <main class="feature-page atlas-reader">
   <div class="atlas-shell">
     <nav class="breadcrumbs" aria-label="Đường dẫn"><a href="/">Trang chủ</a></nav>
-    <div class="atlas-reader-grid">
-      <aside class="atlas-tools" aria-label="Tra cứu bản đồ">
+    <section class="atlas-panel" aria-labelledby="atlas-title">
+      <header class="atlas-heading">
         <h1>Bản đồ Việt Nam</h1>
-        <label for="atlas-sheet">Chọn bản đồ</label>
-        <select id="atlas-sheet"></select>
-        <label for="atlas-search">Tìm tỉnh/thành, vùng hoặc địa danh</label>
-        <input id="atlas-search" type="search" placeholder="Ví dụ: Sa Pa, Hà Nội…" autocomplete="off" aria-controls="atlas-results">
-        <ul id="atlas-results" class="atlas-results" aria-label="Kết quả tìm kiếm"></ul>
-        <section id="atlas-entry" class="atlas-entry" aria-live="polite" hidden></section>
-      </aside>
-      <section class="atlas-panel" aria-labelledby="atlas-title">
-        <header class="atlas-panel-head">
-          <div><h2 id="atlas-title"></h2><p id="atlas-credit" aria-live="polite"></p></div>
-          <div class="atlas-controls" aria-label="Công cụ xem bản đồ">
-            <button id="atlas-back" type="button" aria-label="Tờ trước">←</button>
-            <button id="atlas-next" type="button" aria-label="Tờ sau">→</button>
-            <button id="atlas-minus" type="button" aria-label="Thu nhỏ">−</button>
-            <button id="atlas-fit" type="button" aria-label="Vừa khung hình">Vừa khung</button>
-            <button id="atlas-plus" type="button" aria-label="Phóng to">+</button>
-            <a id="atlas-original" target="_blank" rel="noopener">Ảnh gốc</a>
-          </div>
-        </header>
-        <div class="atlas-viewport" id="atlas-viewport" tabindex="0" aria-label="Khung cuộn và phóng to bản đồ">
-          <figure class="atlas-sheet" id="atlas-frame">
-            <img id="atlas-image" alt="" decoding="async">
-            <span id="atlas-pin" class="atlas-pin" hidden></span>
-          </figure>
+        <label for="atlas-sheet">Loại bản đồ<select id="atlas-sheet"></select></label>
+      </header>
+      <div class="atlas-panel-head">
+        <div><h2 id="atlas-title">Hành chính Việt Nam</h2><p id="atlas-credit"></p></div>
+        <div class="atlas-controls" aria-label="Công cụ xem bản đồ">
+          <button id="atlas-minus" type="button" aria-label="Thu nhỏ" disabled>−</button>
+          <button id="atlas-fit" type="button" aria-label="Vừa khung hình" disabled>Vừa khung</button>
+          <button id="atlas-plus" type="button" aria-label="Phóng to" disabled>+</button>
+          <a id="atlas-original" target="_blank" rel="noopener" hidden>Mở ảnh đầy đủ</a>
         </div>
-        <p class="atlas-source">Nguồn <cite>Atlat Địa lí Việt Nam</cite>, chỉnh sửa năm 2025, NXB Đại học Quốc gia Hà Nội. Tên địa danh và địa giới theo ấn bản.</p>
-      </section>
-    </div>
+      </div>
+      <div class="atlas-stage" id="atlas-stage" aria-busy="true">
+        <div class="atlas-viewport" id="atlas-viewport" tabindex="0" aria-label="Cuộn bản đồ khi phóng to">
+          <figure class="atlas-sheet" id="atlas-frame"></figure>
+        </div>
+        <div class="atlas-state" id="atlas-state"><span class="loading-status" role="status"><span class="loading-ring" aria-hidden="true"></span>Đang tải bản đồ…</span></div>
+      </div>
+      <p class="atlas-source">Cuộn hoặc vuốt trong khung khi phóng to. Nguồn <cite>Atlat Địa lí Việt Nam</cite>, chỉnh sửa năm 2025, NXB Đại học Quốc gia Hà Nội.</p>
+    </section>
   </div>
 </main>
 <script type="module" src="/navigation.js"></script>

@@ -19,11 +19,12 @@
       <a class="hero-action" href="/ban-do">Khám phá bản đồ</a>
     </div>
     <div class="hero-map">
+      <div id="hero-map-state" class="hero-map-state"><span class="loading-status" role="status"><span class="loading-ring" aria-hidden="true"></span>Đang tải bản đồ…</span></div>
       <svg id="hero-map-preview" viewBox="210 10 450 542" aria-label="Xem trước ảnh của các vùng Việt Nam"></svg>
     </div>
     <aside class="hero-region" aria-label="Giới thiệu các vùng địa lí" hidden>
       <figure class="hero-region-link">
-        <img id="hero-region-photo" alt="" width="360" height="280">
+        <div class="hero-photo-frame loading-media"><span id="hero-photo-state"></span><img id="hero-region-photo" alt="" width="360" height="280"></div>
         <figcaption class="hero-region-info" aria-live="polite">
           <strong id="hero-region-title"></strong>
         </figcaption>
@@ -36,7 +37,7 @@
     <article class="feature-band feature-band-map">
       <div class="band-copy">
         <h3>Bản đồ Việt Nam</h3>
-        <p>Khám phá địa danh, cảnh quan và đời sống của sáu vùng. Chọn một điểm trên bản đồ để xem ảnh và mở thông tin chi tiết.</p>
+        <p>Xem bản đồ hành chính, tự nhiên và kinh tế từ Atlat 2025. Chọn chuyên đề để quan sát toàn bộ bản đồ và chú giải.</p>
         <a class="hero-action" href="/ban-do">Mở bản đồ</a>
       </div>
     </article>

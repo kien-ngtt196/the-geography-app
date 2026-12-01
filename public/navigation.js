@@ -1,3 +1,6 @@
+import { beginLoading, loadingMarkup } from './loading.js';
+import { pages } from './routes.js';
+
 const path = location.pathname.replace(/\/$/,'') || '/';
 const links = [
   ['/ban-do','Bản đồ','M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15'],
@@ -12,12 +15,41 @@ header.innerHTML = `<div class="head-inner">
   <a href="/tai-khoan" class="account-btn">${icon('M16 8a4 4 0 1 0-8 0 4 4 0 0 0 8 0 M4 21q0-7 8-7t8 7')}<span>Đăng nhập</span></a>
 </div>`;
 
+let accountRevision = 0;
+let stopAccount;
 async function updateAccount() {
+  const account = header.querySelector('.account-btn');
+  const token = ++accountRevision;
+  stopAccount?.();
+  stopAccount = beginLoading(account);
   try {
     const response = await fetch('/api/me',{cache:'no-store'});
     const {user} = await response.json();
-    header.querySelector('.account-btn span').textContent = user?.name || 'Đăng nhập';
-  } catch {}
+    if (token===accountRevision) account.querySelector('span').textContent = user?.name || 'Đăng nhập';
+  } catch {} finally {
+    if (token===accountRevision) { stopAccount(); stopAccount = undefined; }
+  }
 }
 window.addEventListener('study:account',updateAccount);
 updateAccount();
+
+const transition = document.createElement('div');
+transition.className = 'route-loading';
+transition.innerHTML = loadingMarkup('Đang mở trang…');
+transition.hidden = true;
+document.body.append(transition);
+let recovery;
+document.addEventListener('click',event=>{
+  if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const anchor = event.target.closest?.('a[href]');
+  if (!anchor || anchor.hasAttribute('download') || (anchor.target && anchor.target!=='_self')) return;
+  const target = new URL(anchor.href,location.href);
+  if (target.origin!==location.origin || !Object.hasOwn(pages,target.pathname.replace(/\/$/,'') || '/') || target.hash) return;
+  transition.hidden = false;
+  clearTimeout(recovery);
+  recovery = setTimeout(()=>{ transition.hidden = true; },8000);
+});
+window.addEventListener('pageshow',()=>{
+  clearTimeout(recovery);
+  transition.hidden = true;
+});

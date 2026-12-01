@@ -115,8 +115,12 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   assert.match(home,/href="\/ban-do"/);
   assert.match(home,/Khám phá sắc màu <em>Địa lí Việt Nam<\/em>/);
   assert.doesNotMatch(home,/id="geomap"|id="activity"|id="study-grid"/);
-  assert.match(await (await fetch(base+'/ban-do')).text(),/id="atlas-image"/);
-  for (const n of [2,3,4,5,7,8,9,10,11,12,13,14,15,18,20,21,22,23,24,25,26]) {
+  const mapPage = await (await fetch(base+'/ban-do')).text();
+  assert.match(mapPage,/id="atlas-frame"/);
+  assert.match(mapPage,/class="loading-ring"/);
+  assert.doesNotMatch(mapPage,/id="atlas-(search|back|next)"/);
+  for (const n of [2,7,8,9,10,13,14,15,16,17,18,19,20,21,22,23,24,25,26,
+    'hanh-chinh-day-du','mien-tu-nhien-day-du','bien-dao-day-du']) {
     const image = await fetch(base+'/atlas/editions/2025/'+n+'.webp',{method:'HEAD'});
     assert.equal(image.status,200);
     assert.equal(image.headers.get('content-type'),'image/webp');

@@ -1,3 +1,5 @@
+import { beginLoading, loadingMarkup, watchMedia } from './loading.js';
+
 const dialog = document.getElementById('activity');
 const styles = document.createElement('link');
 styles.rel = 'stylesheet';
@@ -38,6 +40,7 @@ function view(title, body, subtitle = '') {
     <span class="feature-sticker" data-sticker="${activityStickers[mode]}" aria-hidden="true"></span></header>
     <div class="act-body">${body}<p id="act-error" class="act-error" role="alert"></p></div>`;
   dialog.setAttribute('aria-labelledby', 'activity-title');
+  watchMedia(dialog);
   byId('activity-title').focus();
 }
 function error(message) {
@@ -51,10 +54,11 @@ function perform(callback) {
     const control = event.submitter || event.currentTarget;
     const token = revision;
     control.disabled = true;
+    const stopLoading = beginLoading(control);
     error('');
     try { await callback(event); }
     catch (e) { if (current(token)) error(e.message); }
-    finally { control.disabled = false; }
+    finally { control.disabled = false; stopLoading(); }
   };
 }
 function action(id, callback) { byId(id).onclick = perform(callback); }
@@ -173,7 +177,7 @@ async function startPage(token) {
 }
 
 function questionLead(q) {
-  const media = q.media?.startsWith('/media/') ? `<a class="act-media-link" href="${esc(q.media)}" target="_blank" rel="noopener"><img class="act-media" src="${esc(q.media)}" alt="Mở tư liệu câu hỏi ở kích thước đầy đủ"></a>` : '';
+  const media = q.media?.startsWith('/media/') ? `<a class="act-media-link loading-media" href="${esc(q.media)}" target="_blank" rel="noopener">${loadingMarkup('Đang tải tư liệu…')}<img class="act-media" src="${esc(q.media)}" alt="Mở tư liệu câu hỏi ở kích thước đầy đủ"></a>` : '';
   return `<h3 class="act-prompt">${esc(q.prompt)}</h3>${q.context ? `<div class="act-context">${esc(q.context)}</div>` : ''}${q.table?.length ? table(q.table[0],q.table.slice(1),q.tableCaption) : ''}${media}${q.afterTable ? `<p>${esc(q.afterTable)}</p>` : ''}`;
 }
 function questionMarkup(q, value, projection = false) {
@@ -214,6 +218,11 @@ async function finishAttempt() {
   if (attempt.submitting) return;
   const token = revision, session = attempt, key = draftKey();
   session.submitting = true;
+  const pending = document.createElement('p');
+  if (!dialog.querySelector('.loading-ring-inline')) {
+    pending.innerHTML = loadingMarkup('Đang chấm bài…');
+    dialog.querySelector('.act-body')?.prepend(pending);
+  }
   try {
     const result = await api('attempts/' + enc(session.id) + '/submit', {answers:session.answers});
     drafts.delete(key);
@@ -243,7 +252,7 @@ async function finishAttempt() {
         action('restart',()=>openActivity('exam',options));
       }
     } else throw e;
-  } finally { session.submitting = false; }
+  } finally { session.submitting = false; pending.remove(); }
 }
 function questionPage() {
   clearInterval(timer);
@@ -474,7 +483,7 @@ function renderRoom(room) {
   view(lobby ? 'Phòng chờ' : playing ? 'Thử thách trên lớp' : 'Kết quả lượt chơi', `
     ${lobby ? `<div class="act-room-invite">
       <div class="act-room-code"><span>Mã phòng</span><strong>${esc(code)}</strong></div>
-      ${host ? `<figure class="act-room-qr"><img class="act-qr" src="/api/qr?code=${enc(code)}" width="240" height="240" alt="Mã QR tham gia phòng ${esc(code)}"><figcaption>Quét mã QR bằng điện thoại, rồi nhập tên để vào phòng.</figcaption></figure>` : '<p>Giáo viên sẽ bắt đầu khi lớp sẵn sàng.</p>'}
+      ${host ? `<figure class="act-room-qr"><div class="loading-media">${loadingMarkup('Đang tải mã QR…')}<img class="act-qr" src="/api/qr?code=${enc(code)}" width="240" height="240" alt="Mã QR tham gia phòng ${esc(code)}"></div><figcaption>Quét mã QR bằng điện thoại, rồi nhập tên để vào phòng.</figcaption></figure>` : '<p>Giáo viên sẽ bắt đầu khi lớp sẵn sàng.</p>'}
     </div>` : ''}
     ${playing && q ? `<div class="act-room-timing"><span>Câu ${room.index+1} / ${room.count}${host ? ' · '+esc(q.level) : ''}</span><span id="room-seconds" role="timer" aria-label="Thời gian còn lại"></span><progress id="room-progress" aria-label="Thời gian còn lại" max="${room.durationMs}"></progress></div>${host ? `<fieldset class="act-projection" disabled>${questionMarkup(q,undefined,true)}</fieldset>` : room.answered ? `<p role="status">Đã ghi nhận câu trả lời · <strong>+${formatScore(room.points)} điểm</strong></p>` : roomAnswerForm(q)}` : ''}
     ${host && state !== 'ended' ? button('room-next',lobby ? 'Bắt đầu lượt chơi' : room.index+1 === room.count ? 'Kết thúc sớm' : 'Chuyển câu sớm') : ''}
@@ -542,7 +551,7 @@ export async function openActivity(nextMode, args = {}) {
   const requestedGrade = Number(args.grade);
   options = {...args,grade:[8,9].includes(requestedGrade) ? requestedGrade : undefined};
   if (!dialog.open) dialog.show();
-  view(titles[mode],'<p role="status">Đang tải…</p>');
+  view(titles[mode],loadingMarkup());
   try {
     const result = await api('me');
     if (!current(token)) return;
@@ -555,7 +564,12 @@ export async function openActivity(nextMode, args = {}) {
     if (mode === 'classroom') {
       if (options.code) await enterRoom(options.code); else classroomHome();
     }
-  } catch (e) { if (current(token)) error(e.message); }
+  } catch (e) {
+    if (current(token)) {
+      dialog.querySelector('.loading-status')?.remove();
+      error(e.message);
+    }
+  }
 }
 dialog.addEventListener('close', () => {
   clearInterval(timer); clearInterval(roomClock); revision++; returnTo = null;

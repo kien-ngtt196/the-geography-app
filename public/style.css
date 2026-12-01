@@ -503,3 +503,28 @@ i svg { width: 1.1rem; height: 1.1rem; }
 @media (max-width: 460px) {
   .map-card .feature-sticker { display: none; }
 }
+
+.loading-status { display: inline-flex; align-items: center; gap: 9px; color: inherit; font-size: .9rem; font-weight: 650; }
+.loading-ring { display: inline-block; inline-size: 1.2em; aspect-ratio: 1; border: 2px solid currentColor; border-right-color: transparent; border-bottom-color: transparent; border-radius: 50%; flex: none; animation: atlas-spin .75s linear infinite; }
+.loading-ring-inline { margin-inline-start: .55em; vertical-align: -.22em; }
+.workspace-loading { display: grid; min-height: 110px; place-items: center; padding: 20px; background: #fffdfa; border: 1px solid #d4dece; border-radius: 13px; color: #245344; }
+.workspace-loading[hidden] { display: none; }
+.loading-media { display: grid; position: relative; min-height: 60px; grid-template-areas: "media"; place-items: center; }
+.loading-media > img { grid-area: media; opacity: 0; transition: opacity 170ms ease; }
+.loading-media > .loading-status { grid-area: media; z-index: 1; padding: 7px 11px; border-radius: 8px; background: #fffdf6; color: #254c3c; }
+.loading-media.media-ready > img { opacity: 1; }
+.route-loading { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; color: #fff9ea; background: #173b32d6; }
+.route-loading[hidden] { display: none; }
+.route-loading .loading-ring { inline-size: 1.65em; }
+@keyframes atlas-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .loading-ring { animation: none; }
+  .loading-media > img { transition: none; }
+}
+
+.hero-map { position: relative; }
+.hero-map-state { position: absolute; z-index: 1; color: #fff7e9; background: #153b31de; padding: 9px 12px; border-radius: 9px; }
+.hero-map-state[hidden], #hero-photo-state[hidden] { display: none; }
+#hero-photo-state { grid-area: media; z-index: 1; color: #fff9e9; padding: 5px; }
+.hero-photo-frame { width: 100%; }
+.hero-photo-frame img { min-height: 0; }

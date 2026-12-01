@@ -33,13 +33,13 @@ Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã 
 
 ## Thiết kế giao diện và nội dung
 
-Danh sách bài học chia theo mục lục phần Địa lí và Chủ đề chung của hai bộ SGK. Lớp 8 có 12 bài và 2 chủ đề chung. Lớp 9 có 21 bài và 3 chủ đề chung. Mỗi mục mở một sơ đồ tư duy riêng có đầy đủ các nhánh trong một khung. Bài 10 lớp 9 bắt đầu ở trang 152.
+Danh sách bài học chia theo mục lục phần Địa lí và Chủ đề chung của hai bộ SGK. Lớp 8 có 12 bài và 2 chủ đề chung. Lớp 9 có 21 bài và 3 chủ đề chung. Mỗi mục mở một sơ đồ tư duy riêng với nhánh màu và các ý nhỏ hiện trong cùng một khung. Bài 10 lớp 9 bắt đầu ở trang 152.
 
 Trang chủ đặt bản đồ nổi Việt Nam trên nền ảnh Vịnh Hạ Long. Rê chuột, chạm hoặc dùng bàn phím trên bản đồ để xem tên và ảnh SGK của từng vùng. Nút Khám phá bản đồ mở trang bản đồ riêng. Ba dải giới thiệu Bản đồ, Góc học tập và Phòng học có nền toàn chiều ngang. Trên màn hình rộng, ảnh chính hòa vào một lớp ảnh nền cùng tông để hạn chế phóng lớn. Nội dung hiện dần khi cuộn đến từng mục. Các biểu tượng trang trí trong ô tính năng được cắt hiển thị từ hai ảnh gốc trong `public/decor`. Ảnh Wikimedia Commons của các địa danh nằm trong `public/atlas/places`, kèm tên tác giả, nguồn và thông tin giấy phép trong `public/map-place-media.js`.
 
 Các lớp nền bổ sung dùng ảnh Đà Lạt từ bộ ảnh được cung cấp, bản đồ lịch sử trong *Scottish Geographical Magazine* (1886) và ảnh lớp học của Thúy Quỳnh Ngô. [Bản đồ lịch sử](https://commons.wikimedia.org/wiki/File:Indochina_map_1886.jpg) · [Ảnh lớp học](https://www.pexels.com/photo/empty-classroom-with-sunlight-streaming-through-windows-30105084/) · [Giấy phép Pexels](https://www.pexels.com/license/)
 
-Trang Bản đồ dùng các tờ trích từ bản chỉnh sửa 2025 của *Atlat Địa lí Việt Nam*, NXB Đại học Quốc gia Hà Nội. Có bản đồ hành chính 34 tỉnh/thành và các chuyên đề biển, khí hậu, dân số, kinh tế, giao thông và vùng. Có thể đổi tờ, thu phóng, mở ảnh lớn và tìm tỉnh/thành, vùng hoặc địa danh. Vị trí địa danh trên tờ Biển và đảo Việt Nam là xấp xỉ. Các màn hình dùng Be Vietnam Pro cho chữ nội dung và Lora cho tiêu đề.
+Trang Bản đồ dùng các tờ trích từ bản chỉnh sửa 2025 của *Atlat Địa lí Việt Nam*, NXB Đại học Quốc gia Hà Nội. Có bản đồ hành chính 34 tỉnh/thành và các chuyên đề về biển, tự nhiên, dân số, kinh tế, giao thông và vùng. Bản đồ hành chính, biển đảo và các miền tự nhiên trình bày đủ hai trang gốc trong cùng một khung xem. Có thể cuộn, vuốt, thu phóng và mở ảnh đầy đủ. Các màn hình dùng Be Vietnam Pro cho chữ nội dung và Lora cho tiêu đề.
 
 Câu trả lời ngắn hiển thị đơn vị cạnh ô nhập. Với vĩ độ, học sinh điền số độ và số phút vào hai ô. Máy chủ chấp nhận dấu phẩy hoặc dấu chấm thập phân.
 

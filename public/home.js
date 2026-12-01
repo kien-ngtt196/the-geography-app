@@ -1,4 +1,5 @@
 import { regions, svg } from './geography.js';
+import { loadingMarkup } from './loading.js';
 
 const route = new URLSearchParams(location.search);
 const invited = route.get('room');
@@ -7,11 +8,32 @@ if (invited) location.replace('/phong-hoc?room=' + encodeURIComponent(invited));
 const preview = document.querySelector('#hero-map-preview');
 const panel = document.querySelector('.hero-region');
 const photo = document.querySelector('#hero-region-photo');
+const photoState = document.querySelector('#hero-photo-state');
+const mapState = document.querySelector('#hero-map-state');
+let photoRevision = 0;
 let selected = 0;
 
 function updateRegion() {
   const region = regions[selected];
-  photo.src = '/atlas/regions/' + region.photo + '.jpg';
+  const src = '/atlas/regions/' + region.photo + '.jpg';
+  if (photo.getAttribute('src') !== src) {
+    const token = ++photoRevision;
+    const frame = photo.parentElement;
+    frame.setAttribute('aria-busy','true');
+    frame.classList.remove('media-ready');
+    photoState.innerHTML = loadingMarkup('Đang tải ảnh…');
+    photoState.hidden = false;
+    photo.src = src;
+    photo.decode().then(()=>{
+      if (token!==photoRevision) return;
+      frame.classList.add('media-ready');
+      photoState.hidden = true;
+    }).catch(()=>{
+      if (token===photoRevision) photoState.textContent = 'Ảnh chưa tải được.';
+    }).finally(()=>{
+      if (token===photoRevision) frame.setAttribute('aria-busy','false');
+    });
+  }
   document.querySelector('#hero-region-title').textContent = region.name;
   preview.querySelectorAll('[data-face]').forEach(face => {
     face.classList.toggle('hero-map-selected', Number(face.dataset.face) === selected);
@@ -21,7 +43,7 @@ function updateRegion() {
 
 async function loadPreview() {
   const response = await fetch('/atlas/terrain.json');
-  if (!response.ok) return;
+  if (!response.ok) throw new Error('Chưa tải được bản đồ xem trước.');
   const terrain = await response.json();
   const defs = svg('defs',{});
   const scene = svg('g',{class:'hero-map-scene'});
@@ -51,12 +73,13 @@ async function loadPreview() {
     scene.append(face);
   });
   preview.append(defs,scene);
+  mapState.hidden = true;
   updateRegion();
 }
 
 updateRegion();
 panel.hidden = false;
-loadPreview().catch(()=>{});
+loadPreview().catch(()=>{ mapState.textContent = 'Chưa tải được bản đồ xem trước.'; });
 
 if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const observer = new IntersectionObserver(entries => {
