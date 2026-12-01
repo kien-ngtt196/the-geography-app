@@ -165,7 +165,11 @@ export const chapters = {
           photo:"Vũng Áng", caption:"Cảng Hoành Sơn ở khu vực Vũng Áng.",
           example:"Một cụm công nghiệp gần cảng có thể nhập nguyên liệu và vận chuyển sản phẩm khối lượng lớn thuận tiện hơn. Khi đọc bản đồ, tìm thêm đường bộ, khu sản xuất và nguồn lao động gần cảng."
         }],
-        ['Dịch vụ','Giao thông · thương mại · du lịch','Dịch vụ kết nối sản xuất với người dùng. Mạng lưới giao thông và thông tin làm giảm chi phí kết nối. Khi tìm hiểu thương mại và du lịch, so sánh số liệu cùng kì và liên hệ với hạ tầng, thị trường, tài nguyên.', {
+        ['Dịch vụ','Giao thông vận tải · bưu chính viễn thông','Kinh tế, dân cư, vốn, công nghệ, hạ tầng, chính sách và vị trí chi phối sự phát triển và phân bố dịch vụ. Đọc bản đồ để nhận biết các tuyến đường bộ, đường sắt, cảng biển và sân bay quốc tế. Bưu chính mở rộng chuyển phát, còn viễn thông phát triển mạng di động và Internet.', {
+          photo:"Vũng Áng", caption:"Cảng Hoành Sơn minh họa vai trò của vận tải biển.",
+          example:"Hà Nội, Đà Nẵng và Thành phố Hồ Chí Minh là những đầu mối giao thông quan trọng."
+        }],
+        ['Xu hướng thương mại và du lịch','Thương mại điện tử · du lịch bền vững','Thương mại mở rộng thị trường, đa dạng kênh bán và phát triển thương hiệu hàng Việt Nam. Du lịch đa dạng sản phẩm, ứng dụng công nghệ và chú trọng bảo vệ tài nguyên. Khi thực hành, so sánh số liệu cùng kì và ghi nguồn.', {
           photo:"Quảng Nam", caption:"Phố cổ Hội An, điểm đến du lịch văn hóa.",
           example:"Một điểm du lịch kéo theo dịch vụ vận tải, lưu trú, ăn uống và bán lẻ. Có thể so sánh lượt khách và doanh thu qua các năm để xem sự thay đổi có tương ứng hay không."
         }]

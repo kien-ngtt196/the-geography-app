@@ -81,6 +81,7 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   process.env.PORT = '0';
   process.env.HOST = '127.0.0.1';
   process.env.TEACHER_KEY = 'local-test-only';
+  process.env.ADMIN_LOGINS = 'Quản trị thử';
   const {server} = await import('../server.js');
   if (!server.listening) await once(server,'listening');
   t.after(()=>new Promise(resolve=>server.close(resolve)));
@@ -112,9 +113,15 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   });
   const home = await (await fetch(base+'/')).text();
   assert.match(home,/href="\/ban-do"/);
+  assert.match(home,/Khám phá sắc màu <em>Địa lí Việt Nam<\/em>/);
   assert.doesNotMatch(home,/id="geomap"|id="activity"|id="study-grid"/);
-  assert.match(await (await fetch(base+'/ban-do')).text(),/id="geomap"/);
-  for (const path of ['/hoc-tap','/tom-tat?grade=8','/phong-hoc?room=123456','/luyen-tap?grade=8','/thi-thu?grade=9','/so-hoc-tap','/tai-khoan']) {
+  assert.match(await (await fetch(base+'/ban-do')).text(),/id="atlas-image"/);
+  for (const n of [2,3,4,5,7,8,9,10,11,12,13,14,15,18,20,21,22,23,24,25,26]) {
+    const image = await fetch(base+'/atlas/editions/2025/'+n+'.webp',{method:'HEAD'});
+    assert.equal(image.status,200);
+    assert.equal(image.headers.get('content-type'),'image/webp');
+  }
+  for (const path of ['/hoc-tap','/tom-tat?grade=8','/bai-hoc?grade=9','/phong-hoc?room=123456','/luyen-tap?grade=8','/thi-thu?grade=9','/so-hoc-tap','/quan-ly-hoc-sinh','/tai-khoan']) {
     const response = await fetch(base+path);
     assert.equal(response.status,200,path);
     assert.match(await response.text(),/id="workspace"/,path);
@@ -142,7 +149,7 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   await stranger('attempts/'+sample.id+'/submit',{answers:{}},404);
   const {user} = await teacher('register',{name:'Giáo viên thử',password:'example123',role:'teacher',teacherKey:process.env.TEACHER_KEY});
   await guest('catalog?grade=8',undefined,401);
-  await student('register',{name:'Học sinh thử',password:'example123',role:'student',grade:9,classCode:user.classCode});
+  const registered = await student('register',{name:'Học sinh thử',password:'example123',role:'student',grade:9,classCode:user.classCode});
   await student8('register',{name:'Học sinh lớp 8',password:'example123',role:'student',grade:8,classCode:user.classCode});
   assert.equal((await student8('me')).user.grade,8);
   await guest('chapters?grade=8',undefined,401);
@@ -153,14 +160,23 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     assert.equal(chapters.length,6);
     assert.deepEqual((await teacher('chapters?grade='+grade)).chapters,chapters);
     assert.deepEqual((await (grade===8 ? student : student8)('chapters?grade='+grade)).chapters,chapters);
-    for (const chapter of chapters) {
-      assert.ok(chapter.note);
-      const illustrations = chapter.branches.map(([, , , illustration])=>illustration);
-      assert.ok(illustrations.every(({caption,example})=>caption && example));
-      for (const {photo} of [chapter,...illustrations]) {
-        const [file] = placeMedia[photo];
-        assert.ok(existsSync(new URL('../public/atlas/places/'+file+'.webp',import.meta.url)));
-      }
+    const leaves = chapters.flatMap(ch=>ch.lessons);
+    const count = grade===8 ? 12 : 21;
+    assert.deepEqual(leaves.filter(lesson=>lesson.number).map(lesson=>lesson.number),Array.from({length:count},(_,i)=>i+1));
+    assert.equal(leaves.length,count+(grade===8 ? 2 : 3));
+    assert.equal(new Set(leaves.map(lesson=>JSON.stringify(lesson.branches))).size,leaves.length);
+    assert.ok(leaves.every(lesson=>lesson.branches.length>=3 && lesson.branches.every(([heading,detail])=>heading && detail) && placeMedia[lesson.illustration.photo]));
+    if (grade===9) {
+      const services = leaves.find(lesson=>lesson.number===10);
+      assert.equal(services.name,'Bài 10. Dịch vụ');
+      assert.equal(services.page,152);
+      assert.equal(services.practiceCount,0);
+      assert.equal(leaves.find(lesson=>lesson.number===11).id,'g9_l10');
+    }
+    for (const {illustration:{photo,caption}} of leaves) {
+      assert.ok(caption);
+      const [file] = placeMedia[photo];
+      assert.ok(existsSync(new URL('../public/atlas/places/'+file+'.webp',import.meta.url)));
     }
   }
   const administration = JSON.parse(readFileSync(new URL('../public/atlas/provinces.json',import.meta.url)));
@@ -175,7 +191,9 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   await student8('attempts/'+crossGradePractice.id+'/submit',{answers:{}});
   const crossGradeExam = await student8('attempts',{grade:8,mode:'exam'});
   await student8('attempts/'+crossGradeExam.id+'/submit',{answers:{}});
-  assert.deepEqual(new Set((await student8('progress')).attempts.map(a=>a.grade)),new Set([8,9]));
+  const crossGradeProgress = await student8('progress');
+  assert.deepEqual(new Set(crossGradeProgress.attempts.map(a=>a.grade)),new Set([8,9]));
+  assert.ok(crossGradeProgress.progress.every(row=>row.reviewed===0));
   await student8('student-grade',{grade:9},403);
   const midterm=await student('attempts',{grade:9,mode:'exam',examPaper:'midterm1'});
   assert.equal(midterm.questions[0].id,'hk1_9_I_1');
@@ -195,6 +213,45 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   await student('logout',{});
   await student('login',{name:'Học sinh thử',password:'example123'});
   assert.equal((await student('progress')).attempts.length,2);
+  await t.test('Học sinh có sổ cá nhân và quyền quản lý theo phạm vi lớp',async ()=>{
+    const id = registered.user.id;
+    const otherTeacher = browser(), admin = browser(), demo = browser();
+    const second = await otherTeacher('register',{name:'Giáo viên lớp khác',password:'example123',role:'teacher',teacherKey:process.env.TEACHER_KEY});
+    const adminUser = await admin('register',{name:'Quản trị thử',password:'example123',role:'teacher',teacherKey:process.env.TEACHER_KEY});
+    assert.equal(adminUser.user.isAdmin,true);
+    await demo('guest-login',{});
+    await stranger('students',undefined,401);
+    await demo('students',undefined,403);
+    await student('students',undefined,403);
+    await student('students/'+id,{grade:8},403);
+    assert.equal((await otherTeacher('students')).students.length,0);
+    await otherTeacher('students/'+id,undefined,404);
+    await otherTeacher('students/'+id,{grade:8},404);
+    const matching = await teacher('students?grade=9&q='+encodeURIComponent('Học sinh thử'));
+    assert.deepEqual(matching.students.map(s=>s.id),[id]);
+    assert.equal(matching.students[0].averageExam,10);
+    const individual = await teacher('students/'+id);
+    const own = await student('progress');
+    assert.deepEqual(individual.attempts,own.attempts);
+    assert.deepEqual(individual.progress,own.progress);
+    assert.equal(own.progress.find(row=>row.grade===9).exams,1);
+    assert.equal(own.attempts.find(row=>row.mode==='exam').objectiveScore,7);
+    await teacher('students/'+id,{teacherId:second.user.id},403);
+    const global = await admin('students');
+    assert.ok(global.students.some(s=>s.id===id));
+    assert.ok(global.teachers.some(s=>s.id===second.user.id));
+    assert.ok(!global.students.some(s=>s.name==='Khách'));
+    await admin('students/'+id,{teacherId:second.user.id,grade:8});
+    await teacher('students/'+id,undefined,404);
+    assert.equal((await otherTeacher('students/'+id)).student.grade,8);
+    await otherTeacher('students/'+id,{teacherId:null});
+    await otherTeacher('students/'+id,undefined,404);
+    assert.equal((await admin('students/'+id)).student.teacherId,null);
+    await admin('students/'+id,{teacherId:user.id,grade:9});
+    assert.equal((await student('me')).user.classCode,user.classCode);
+    assert.deepEqual((await student('progress')).attempts,own.attempts);
+    await demo('logout',{});
+  });
   await student('rooms',{grade:8,teamMode:false},403);
   const {code}=await teacher('rooms',{grade:9,teamMode:true});
   const room='rooms/'+code;

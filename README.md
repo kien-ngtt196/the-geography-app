@@ -15,12 +15,16 @@ Mở http://127.0.0.1:3000. Dùng `npm run dev` để máy chủ tự khởi đ�
 
 Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã đăng ký giáo viên trong `.storage/teacher-key.txt`. Có thể sao chép `.env.example` thành `.env` và đặt `TEACHER_KEY` riêng. Giáo viên dùng mã này **một lần khi đăng ký**. Trong mục Tài khoản, mỗi giáo viên có một **mã lớp** để đưa cho học sinh. Mỗi lượt chơi lại có một **mã phòng sáu chữ số**.
 
+Để cấp quyền quản trị, đặt biến môi trường `ADMIN_LOGINS` thành tên đăng nhập của các tài khoản giáo viên đã đăng ký, phân cách bằng dấu chấm phẩy nếu có nhiều tên. Khi thay đổi trên Vercel, triển khai lại để cấu hình có hiệu lực.
+
 ## Workflow học và dạy
 
 | Người dùng | Thao tác | Kết quả |
 | --- | --- | --- |
 | Khách | Rê chuột, chạm hoặc dùng bàn phím chọn vùng. | Xem ảnh SGK và tóm tắt từng vùng trong cửa sổ thông tin. |
-| Học sinh | Chọn khối khi đăng ký, nhập mã lớp nếu giáo viên cung cấp, rồi mở Góc học tập. | Xem tóm tắt, luyện tập và thi thử của lớp 8 và lớp 9. Điểm của cả hai khối xuất hiện trong Sổ học tập. |
+| Học sinh | Chọn khối khi đăng ký, nhập mã lớp nếu giáo viên cung cấp, rồi mở Góc học tập. | Mở Danh sách bài học, luyện tập và thi thử cả hai khối. Sổ học tập hiển thị tiến độ theo khối và điểm từng lượt đã nộp. |
+| Giáo viên | Mở Quản lý học sinh từ Góc học tập. | Tìm, lọc, đổi khối hoặc đưa học sinh ra khỏi lớp. Xem tiến độ và điểm của từng học sinh đã tham gia lớp. |
+| Quản trị viên | Đăng nhập bằng tài khoản giáo viên có trong `ADMIN_LOGINS`. | Xem học sinh của tất cả lớp, kể cả học sinh chưa xếp lớp, và chuyển học sinh giữa các giáo viên. |
 | Khách | Chọn Dùng thử với tư cách khách ở Tài khoản, Góc học tập hoặc Phòng học. | Dùng học liệu hai khối, thi thử, xem Sổ học tập của phiên và tổ chức phòng chơi thử. Phiên kéo dài 24 giờ. |
 | Học sinh thi thử | Chọn khối, mở Thi thử, trả lời và xem lại trước khi nộp. | Làm đề 45 phút. Điểm được lưu vào sổ học tập. Khi đang mở đề, giao diện tự nộp lúc hết giờ. |
 | Học sinh ôn lại | Mở Sổ học tập sau một số lượt học. | Xem lịch sử và mở lại bài có tỉ lệ sai cao nhất trong các lượt đã nộp. |
@@ -29,13 +33,13 @@ Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã 
 
 ## Thiết kế giao diện và nội dung
 
-Bản đồ gồm sáu vùng theo cách chia trong SGK Địa lí 9. Các lớp SVG tạo chiều sâu và có thể chuyển sang góc nhìn phẳng. Mỗi vùng có màu, tên và nút chú giải. Khi rê chuột, chạm hoặc dùng bàn phím, cửa sổ nổi hiển thị ảnh và thông tin vùng. Danh mục Luyện tập nằm trong Góc học tập. Học sinh, giáo viên và khách đều xem được cả hai khối.
+Danh sách bài học chia theo mục lục phần Địa lí và Chủ đề chung của hai bộ SGK. Lớp 8 có 12 bài và 2 chủ đề chung. Lớp 9 có 21 bài và 3 chủ đề chung. Mỗi mục mở một sơ đồ tư duy riêng có đầy đủ các nhánh trong một khung. Bài 10 lớp 9 bắt đầu ở trang 152.
 
 Trang chủ đặt bản đồ nổi Việt Nam trên nền ảnh Vịnh Hạ Long. Rê chuột, chạm hoặc dùng bàn phím trên bản đồ để xem tên và ảnh SGK của từng vùng. Nút Khám phá bản đồ mở trang bản đồ riêng. Ba dải giới thiệu Bản đồ, Góc học tập và Phòng học có nền toàn chiều ngang. Trên màn hình rộng, ảnh chính hòa vào một lớp ảnh nền cùng tông để hạn chế phóng lớn. Nội dung hiện dần khi cuộn đến từng mục. Các biểu tượng trang trí trong ô tính năng được cắt hiển thị từ hai ảnh gốc trong `public/decor`. Ảnh Wikimedia Commons của các địa danh nằm trong `public/atlas/places`, kèm tên tác giả, nguồn và thông tin giấy phép trong `public/map-place-media.js`.
 
 Các lớp nền bổ sung dùng ảnh Đà Lạt từ bộ ảnh được cung cấp, bản đồ lịch sử trong *Scottish Geographical Magazine* (1886) và ảnh lớp học của Thúy Quỳnh Ngô. [Bản đồ lịch sử](https://commons.wikimedia.org/wiki/File:Indochina_map_1886.jpg) · [Ảnh lớp học](https://www.pexels.com/photo/empty-classroom-with-sunlight-streaming-through-windows-30105084/) · [Giấy phép Pexels](https://www.pexels.com/license/)
 
-Trong trang bản đồ, danh mục bên trái hỗ trợ tìm theo tên vùng hoặc địa danh có dấu và không dấu. Rê chuột để xem trước và bấm để ghim thông tin, ảnh và nguồn ở khung bên cạnh. Khi ghim một địa danh, bản đồ chỉ hiển thị điểm của địa danh đó nếu có toạ độ. Người dùng có thể bật tắt các điểm gợi ý khi xem tổng quan, thu phóng và đọc thông tin tự nhiên, dân cư, kinh tế của từng vùng. Các số liệu ghi năm và nguồn SGK. Các màn hình dùng Be Vietnam Pro cho chữ nội dung và Lora cho tiêu đề. Chuyển động được tắt khi thiết bị yêu cầu giảm chuyển động. Nguồn bản đồ được ghi trong mục Nguồn lược đồ. Thư mục `design/references` lưu ảnh thiết kế tham khảo đã gửi.
+Trang Bản đồ dùng các tờ trích từ bản chỉnh sửa 2025 của *Atlat Địa lí Việt Nam*, NXB Đại học Quốc gia Hà Nội. Có bản đồ hành chính 34 tỉnh/thành và các chuyên đề biển, khí hậu, dân số, kinh tế, giao thông và vùng. Có thể đổi tờ, thu phóng, mở ảnh lớn và tìm tỉnh/thành, vùng hoặc địa danh. Vị trí địa danh trên tờ Biển và đảo Việt Nam là xấp xỉ. Các màn hình dùng Be Vietnam Pro cho chữ nội dung và Lora cho tiêu đề.
 
 Câu trả lời ngắn hiển thị đơn vị cạnh ô nhập. Với vĩ độ, học sinh điền số độ và số phút vào hai ô. Máy chủ chấp nhận dấu phẩy hoặc dấu chấm thập phân.
 

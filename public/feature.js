@@ -15,7 +15,7 @@ function gradeCard(grade) {
   card.className = 'grade-card';
   card.innerHTML = `<div class="sticker-heading"><h2>Địa lí lớp ${grade}</h2>
     <span class="feature-sticker" data-sticker="${grade === 8 ? 'book' : 'globe'}" aria-hidden="true"></span></div>
-    <a class="grade-summary" href="/tom-tat?grade=${grade}">Tóm tắt SGK và sơ đồ tư duy</a>
+    <a class="grade-summary" href="/bai-hoc?grade=${grade}">Danh sách bài học</a>
     <a href="/luyen-tap?grade=${grade}">Luyện tập theo bài</a>
     <a href="/thi-thu?grade=${grade}">Thi thử</a>`;
   return card;
@@ -27,7 +27,8 @@ async function learningPage() {
     const {user} = await response.json();
     const grades = user ? [8,9] : [];
     progress.hidden = grades.length === 0;
-    studyRole.textContent = {teacher:'Giáo viên',guest:'Phiên khách'}[user?.role] || '';
+    document.querySelector('#study-students').hidden = user?.role !== 'teacher';
+    studyRole.textContent = user?.isAdmin ? 'Quản trị viên' : {teacher:'Giáo viên',guest:'Phiên khách'}[user?.role] || '';
     grid.replaceChildren(...grades.map(gradeCard));
     if (!grades.length) {
       const message = document.createElement('div');
@@ -65,7 +66,7 @@ if (page?.mode === 'chapters') {
   import('./chapters.js').then(({showChapters})=>showChapters(document.querySelector('#chapters'),url));
 } else if (page?.mode) {
   const mode = page.mode;
-  document.querySelector('#workspace-parent').hidden = !['practice','exam','progress'].includes(mode);
+  document.querySelector('#workspace-parent').hidden = !['practice','exam','progress','students'].includes(mode);
   const room = url.searchParams.get('room');
   openActivity(mode,{
     grade:url.searchParams.get('grade'),

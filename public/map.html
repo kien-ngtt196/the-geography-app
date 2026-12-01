@@ -4,76 +4,49 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#173d37">
-  <title>Bản đồ các vùng · Atlat Việt</title>
-  <meta name="description" content="Khám phá sáu vùng địa lí Việt Nam.">
+  <title>Bản đồ Việt Nam · Atlat Việt</title>
+  <meta name="description" content="Tra cứu bản đồ hành chính, tự nhiên và kinh tế trong Atlat Địa lí Việt Nam 2025.">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/atlas-reader.css">
   <link rel="icon" href="/atlas/mark.svg">
 </head>
 <body>
 <header class="site-head"></header>
-<main class="feature-page map-page">
-<div class="atlas-shell map-shell">
-  <nav class="breadcrumbs" aria-label="Đường dẫn"><a href="/">Trang chủ</a></nav>
-  <div class="map-layout">
-    <section class="map-intro map-directory" aria-labelledby="map-page-title">
-      <h1 id="map-page-title">Bản đồ Việt Nam</h1>
-      <p>Chọn tỉnh, thành phố, vùng hoặc địa danh để khám phá trên bản đồ.</p>
-      <label for="map-search">Tìm trên bản đồ</label>
-      <input type="search" id="map-search" placeholder="Ví dụ: Sa Pa, Hà Nội…" autocomplete="off" aria-controls="map-results">
-      <div class="map-filters" aria-label="Loại kết quả">
-        <button type="button" data-filter="all" aria-pressed="true">Tất cả</button>
-        <button type="button" data-filter="province" aria-pressed="false">Tỉnh/thành</button>
-        <button type="button" data-filter="region" aria-pressed="false">Vùng</button>
-        <button type="button" data-filter="place" aria-pressed="false">Địa danh</button>
-      </div>
-      <p id="map-result-count" class="map-result-count" role="status"></p>
-      <ul id="map-results" class="map-results" aria-label="Kết quả tìm kiếm"></ul>
-    </section>
-    <section class="map-card" aria-labelledby="map-title">
-      <div class="card-heading">
-        <div class="sticker-heading">
-          <span class="feature-sticker" data-sticker="compass" aria-hidden="true"></span>
-          <div><h2 id="map-title">Lược đồ tương tác</h2><p id="map-layer-caption" aria-live="polite"></p></div>
+<main class="feature-page atlas-reader">
+  <div class="atlas-shell">
+    <nav class="breadcrumbs" aria-label="Đường dẫn"><a href="/">Trang chủ</a></nav>
+    <div class="atlas-reader-grid">
+      <aside class="atlas-tools" aria-label="Tra cứu bản đồ">
+        <h1>Bản đồ Việt Nam</h1>
+        <label for="atlas-sheet">Chọn bản đồ</label>
+        <select id="atlas-sheet"></select>
+        <label for="atlas-search">Tìm tỉnh/thành, vùng hoặc địa danh</label>
+        <input id="atlas-search" type="search" placeholder="Ví dụ: Sa Pa, Hà Nội…" autocomplete="off" aria-controls="atlas-results">
+        <ul id="atlas-results" class="atlas-results" aria-label="Kết quả tìm kiếm"></ul>
+        <section id="atlas-entry" class="atlas-entry" aria-live="polite" hidden></section>
+      </aside>
+      <section class="atlas-panel" aria-labelledby="atlas-title">
+        <header class="atlas-panel-head">
+          <div><h2 id="atlas-title"></h2><p id="atlas-credit" aria-live="polite"></p></div>
+          <div class="atlas-controls" aria-label="Công cụ xem bản đồ">
+            <button id="atlas-back" type="button" aria-label="Tờ trước">←</button>
+            <button id="atlas-next" type="button" aria-label="Tờ sau">→</button>
+            <button id="atlas-minus" type="button" aria-label="Thu nhỏ">−</button>
+            <button id="atlas-fit" type="button" aria-label="Vừa khung hình">Vừa khung</button>
+            <button id="atlas-plus" type="button" aria-label="Phóng to">+</button>
+            <a id="atlas-original" target="_blank" rel="noopener">Ảnh gốc</a>
+          </div>
+        </header>
+        <div class="atlas-viewport" id="atlas-viewport" tabindex="0" aria-label="Khung cuộn và phóng to bản đồ">
+          <figure class="atlas-sheet" id="atlas-frame">
+            <img id="atlas-image" alt="" decoding="async">
+            <span id="atlas-pin" class="atlas-pin" hidden></span>
+          </figure>
         </div>
-        <div class="map-controls">
-          <select id="map-layer" aria-label="Lớp ranh giới">
-            <option value="34">34 tỉnh/thành · hiện hành</option>
-            <option value="63">63 tỉnh/thành · mốc 2024</option>
-            <option value="regions">6 vùng theo SGK</option>
-          </select>
-          <button class="view-toggle" id="pin-toggle" type="button" aria-pressed="true">Điểm gợi ý</button>
-          <button class="view-toggle" id="view-toggle" type="button" aria-pressed="true">Góc nhìn 3D</button>
-        </div>
-      </div>
-      <div class="map-viewport">
-        <svg id="geomap" viewBox="100 3 665 548" aria-label="Lược đồ tương tác các vùng Việt Nam"></svg>
-        <div class="map-compass" aria-hidden="true"><b>B</b><svg viewBox="0 0 30 38"><path d="M15 1 24 29 15 24 6 29Z" fill="#faf9e9" stroke="#405a4c" stroke-width="1.4"/><path d="M15 1 15 24 6 29Z" fill="#405a4c"/></svg></div>
-        <div class="map-camera" aria-label="Thu phóng bản đồ">
-          <button type="button" id="zoom-in" aria-label="Phóng to">+</button>
-          <button type="button" id="zoom-out" aria-label="Thu nhỏ">−</button>
-          <button type="button" id="zoom-reset" aria-label="Xem lại toàn Việt Nam">↺</button>
-        </div>
-      </div>
-      <div class="legend" id="legend" aria-label="Chọn vùng địa lí"></div>
-      <details class="map-source"><summary>Nguồn lược đồ</summary>
-        <p>34 đơn vị cấp tỉnh theo <a href="https://vanban.chinhphu.vn/?classid=1&amp;docid=213930&amp;orggroupid=1&amp;pageid=27160" target="_blank" rel="noreferrer">Nghị quyết 202/2025/QH15</a>. Thành phố Đồng Nai theo <a href="https://chinhphu.vn/?docid=218009&amp;pageid=27160" target="_blank" rel="noreferrer">Nghị quyết 30/2026/QH16</a>. Hình học lấy từ <a href="https://github.com/truongdinh018/GeoVN" target="_blank" rel="noreferrer">GeoVN</a> và <a href="https://github.com/thanglequoc/vietnamese-provinces-database" target="_blank" rel="noreferrer">Vietnamese Provinces Database</a> (<a href="/atlas/provinces-license.txt" target="_blank" rel="noreferrer">MIT</a>).</p>
-        <p>Lớp 63 đơn vị dùng đường ranh <a href="https://maps.pispace.eu/data/vietnam/" target="_blank" rel="noreferrer">Natural Earth qua PiSpace</a>. Lớp sáu vùng dùng ranh giới tổng quát từ <a href="https://www.geoboundaries.org/" target="_blank" rel="noreferrer">geoBoundaries</a> và <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>. Các đường ranh, vị trí điểm và độ cao dùng để minh họa trong học tập.</p>
-      </details>
-    </section>
-    <aside class="map-info" aria-label="Thông tin vùng và địa danh">
-      <p id="map-info-hint">Rê chuột để xem thông tin. Bấm vào một điểm hoặc khu vực để giữ nội dung ở đây.</p>
-      <section id="region-popup" aria-labelledby="region-title" hidden>
-        <figure class="region-photo" id="place-photo"><img id="photo" alt=""><figcaption id="photo-credit"></figcaption></figure>
-        <div class="region-body" aria-live="polite"><h2 id="region-title"></h2><p id="region-summary"></p></div>
-        <div class="place-links" id="place-links"></div>
-        <section class="map-details" id="map-details" aria-labelledby="detail-title" hidden>
-          <header><h3 id="detail-title"></h3></header>
-          <div class="detail-grid" id="detail-sections"></div>
-        </section>
+        <p class="atlas-source">Nguồn <cite>Atlat Địa lí Việt Nam</cite>, chỉnh sửa năm 2025, NXB Đại học Quốc gia Hà Nội. Tên địa danh và địa giới theo ấn bản.</p>
       </section>
-    </aside>
+    </div>
   </div>
-</div>
 </main>
 <script type="module" src="/navigation.js"></script>
 <script type="module" src="/atlas.js"></script>

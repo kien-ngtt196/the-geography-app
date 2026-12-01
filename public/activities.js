@@ -9,9 +9,9 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 })[char]);
 const titles = {
   practice: 'Luyện tập', exam: 'Thi thử', progress: 'Sổ học tập',
-  classroom: 'Phòng học', account: 'Tài khoản'
+  classroom: 'Phòng học', account: 'Tài khoản', students:'Quản lý học sinh'
 };
-const activityStickers = {practice:'book',exam:'compass',progress:'photos',classroom:'mountains',account:'globe'};
+const activityStickers = {practice:'book',exam:'compass',progress:'photos',classroom:'mountains',account:'globe',students:'book'};
 const formatScore = value => Number(value).toLocaleString('vi-VN', {maximumFractionDigits: 2});
 let user, mode, options, attempt, timer, revision = 0, returnTo;
 const drafts = new Map();
@@ -74,9 +74,9 @@ function accountPage(register = false) {
       action('logout', logout);
       return;
     }
-    const role = user.role === 'teacher' ? 'Giáo viên' : user.grade ? 'Học sinh lớp ' + user.grade : 'Học sinh';
+    const role = user.isAdmin ? 'Quản trị viên' : user.role === 'teacher' ? 'Giáo viên' : user.grade ? 'Học sinh lớp ' + user.grade : 'Học sinh';
     const gradeForm = user.role === 'student' && !user.grade ? '<form id="set-grade" class="act-form"><label>Khối lớp<select name="grade"><option value="8">Lớp 8</option><option value="9">Lớp 9</option></select></label><button class="act-btn">Lưu khối lớp</button></form>' : '';
-    view(user.name, `<dl class="act-data"><dt>Vai trò</dt><dd>${role}</dd><dt>Mã lớp</dt><dd>${esc(user.classCode || 'Chưa tham gia lớp')}</dd></dl>${gradeForm}${user.role === 'student' ? '<form id="class-code" class="act-form"><label>Tham gia lớp bằng mã giáo viên cung cấp<input name="classCode" required maxlength="32"></label><button class="act-btn">Lưu lớp</button></form>' : ''}${button('logout','Đăng xuất',true)}`, 'Tài khoản');
+    view(user.name, `<dl class="act-data"><dt>Vai trò</dt><dd>${role}</dd><dt>Mã lớp</dt><dd>${esc(user.classCode || 'Chưa tham gia lớp')}</dd></dl>${gradeForm}${user.role === 'student' ? '<form id="class-code" class="act-form"><label>Tham gia lớp bằng mã giáo viên cung cấp<input name="classCode" required maxlength="32"></label><button class="act-btn">Lưu lớp</button></form>' : ''}<div class="act-actions"><a class="act-btn" href="${user.role === 'teacher' ? '/quan-ly-hoc-sinh' : '/so-hoc-tap'}">${user.role === 'teacher' ? 'Quản lý học sinh' : 'Sổ học tập'}</a>${button('logout','Đăng xuất',true)}</div>`, 'Tài khoản');
     if (gradeForm) submit('set-grade', async () => {
       const result = await api('student-grade', Object.fromEntries(new FormData(byId('set-grade'))));
       user = result.user;
@@ -277,20 +277,107 @@ function questionPage() {
 function table(headers, rows, caption) {
   return `<div class="act-scroll"><table>${caption ? `<caption>${esc(caption)}</caption>` : ''}<thead><tr>${headers.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
+const reportDate = value => {
+  const date = new Date(value);
+  return value && !isNaN(date) ? date.toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}) : '—';
+};
+const examScore = value => value == null ? '—' : formatScore(value)+' / 10';
+const gradeOptions = selected => [8,9].map(grade=>`<option value="${grade}" ${String(grade)===String(selected) ? 'selected' : ''}>Lớp ${grade}</option>`).join('');
+
+function progressMarkup(progress) {
+  return `<section aria-label="Tiến độ theo khối" class="act-grade-progress">${progress.map(row=>`<article>
+    <h2>Địa lí lớp ${row.grade}</h2><label>Bài đã ôn <strong>${row.reviewed} / ${row.lessonsTotal}</strong>
+    <progress value="${row.reviewed}" max="${row.lessonsTotal}"></progress></label>
+    <dl><div><dt>Luyện tập</dt><dd>${row.practice} lượt</dd></div><div><dt>Thi thử</dt><dd>${row.exams} lượt</dd></div><div><dt>Điểm thi trung bình</dt><dd>${examScore(row.averageExam)}</dd></div></dl>
+    </article>`).join('')}</section><p class="act-progress-caption">Số bài đã ôn được cập nhật khi nộp câu trả lời trong bài luyện tập hoặc thi thử.</p>`;
+}
+function historyMarkup() {
+  return `<section aria-labelledby="history-heading"><h2 id="history-heading">Bài đã làm</h2>
+    <div class="act-report-filters"><label>Khối <select id="history-grade"><option value="">Cả hai khối</option>${gradeOptions()}</select></label>
+    <label>Hoạt động <select id="history-mode"><option value="">Tất cả</option><option value="exam">Thi thử / kiểm tra</option><option value="practice">Luyện tập</option></select></label></div>
+    <div id="history-list" aria-live="polite"></div></section>`;
+}
+function attachHistory(attempts) {
+  const grade = byId('history-grade'), activity = byId('history-mode');
+  const display = () => {
+    const matching = attempts.filter(a=>(!grade.value || Number(grade.value)===a.grade) && (!activity.value || activity.value===a.mode));
+    byId('history-list').innerHTML = matching.length ? table(['Ngày','Khối','Hoạt động','Bài / Đề','Điểm / 10','Khách quan / 7'],matching.map(a=>[
+      reportDate(a.date),'Lớp '+a.grade,a.mode==='exam' ? 'Thi thử' : 'Luyện tập',a.lesson || titles[a.mode],
+      formatScore(a.score),a.objectiveScore==null ? '—' : formatScore(a.objectiveScore)
+    ])) : '<p>Chưa có bài đã nộp ở mục này.</p>';
+  };
+  grade.onchange = activity.onchange = display;
+  display();
+}
 async function progressPage(token) {
   if (!user) return accountGate('Đăng nhập hoặc dùng thử với tư cách khách để xem Sổ học tập.');
   const result = await api('progress');
   if (!current(token)) return;
   const rec = result.recommendation;
-  const date = value => {
-    const d = new Date(typeof value === 'number' ? expires(value) : value);
-    return isNaN(d) ? '' : d.toLocaleDateString('vi-VN');
-  };
-  const students = result.students || [];
-  view('Sổ học tập', `${user.role === 'teacher' ? `<h3>Kết quả lớp ${esc(user.classCode)}</h3>${students.length ? table(['Học sinh','Bài đã làm','Tổng điểm','Bài gần nhất','Ngày'],students.map(s => [s.name,s.attempts,formatScore(s.score)+' / '+formatScore(s.total),s.lastLesson || '—',s.lastDate ? date(s.lastDate) : '—'])) : '<p>Chưa có kết quả từ học sinh trong lớp. Học sinh có thể nhập mã lớp trong tài khoản.</p>'}` : ''}
+  view('Sổ học tập', `${progressMarkup(result.progress)}
     ${rec ? `<div class="act-note"><small>Gợi ý ôn tập · Lớp ${esc(rec.grade)}</small><h3>${esc(rec.title)}</h3>${button('recommend','Ôn bài này')}</div>` : ''}
-    <h3>Bài đã làm</h3>${result.attempts.length ? table(['Ngày','Hoạt động','Điểm'],result.attempts.map(a => [date(a.date),(a.lesson || titles[a.mode])+' · Lớp '+a.grade,formatScore(a.score)+' / '+formatScore(a.total)])) : '<p>Bài đã nộp sẽ xuất hiện tại đây.</p>'}`, user.name);
+    ${historyMarkup()}`, user.name);
+  attachHistory(result.attempts);
   if (rec) action('recommend', () => location.assign('/luyen-tap?grade='+enc(rec.grade)+'&lesson='+enc(rec.id)));
+}
+async function studentList(token,state={grade:'',query:'',offset:0},notice='') {
+  if (!user) {
+    view('Quản lý học sinh', `<p>Đăng nhập bằng tài khoản giáo viên hoặc quản trị viên.</p>${button('staff-login','Đăng nhập')}`);
+    action('staff-login',()=>{ returnTo=['students',{}]; return openActivity('account'); });
+    return;
+  }
+  if (user.role!=='teacher') {
+    view('Quản lý học sinh','<p>Tính năng dành cho giáo viên và quản trị viên.</p><a class="act-btn" href="/so-hoc-tap">Mở Sổ học tập của tôi</a>');
+    return;
+  }
+  const params = new URLSearchParams({grade:state.grade,q:state.query,offset:state.offset});
+  const result = await api('students?'+params);
+  if (!current(token)) return;
+  const rows = result.students.map(student=>`<li><button type="button" data-student="${student.id}" class="act-student-row">
+    <span><strong>${esc(student.name)}</strong><small>${student.grade ? 'Lớp '+student.grade : 'Chưa có khối'} · ${esc(student.teacherName || 'Chưa xếp lớp')}</small></span>
+    <span><small>Bài đã nộp</small><b>${student.attempts}</b></span><span><small>Điểm thi TB</small><b>${examScore(student.averageExam)}</b></span>
+    <span><small>Lần nộp gần nhất</small><b>${reportDate(student.lastDate)}</b></span>
+    </button></li>`).join('');
+  view('Quản lý học sinh', `<p>${user.isAdmin ? 'Danh sách học sinh của tất cả các lớp, gồm cả học sinh chưa xếp lớp.' : 'Học sinh đã tham gia lớp bằng mã '+esc(user.classCode)+'.'}</p>
+    ${notice ? `<p role="status" class="act-note">${esc(notice)}</p>` : ''}
+    <form id="find-students" class="act-report-filters"><label>Tên học sinh<input type="search" name="query" maxlength="64" value="${esc(state.query)}"></label>
+    <label>Khối lớp<select name="grade"><option value="">Tất cả khối</option>${gradeOptions(state.grade)}</select></label><button class="act-btn">Tìm học sinh</button></form>
+    ${rows ? `<ul class="act-students">${rows}</ul>` : '<p>Chưa có học sinh phù hợp với điều kiện tìm kiếm.</p>'}
+    <div class="act-actions">${state.offset>0 ? button('prev-students','Trang trước',true) : ''}${result.next!==null ? button('next-students','Trang sau',true) : ''}</div>`, user.name);
+  submit('find-students',()=>{
+    const form = byId('find-students').elements;
+    return studentList(token,{grade:form.grade.value,query:form.query.value,offset:0});
+  });
+  if (state.offset>0) action('prev-students',()=>studentList(token,{...state,offset:Math.max(0,state.offset-25)}));
+  if (result.next!==null) action('next-students',()=>studentList(token,{...state,offset:result.next}));
+  dialog.querySelectorAll('[data-student]').forEach(control=>{
+    control.onclick = perform(()=>studentDetail(token,Number(control.dataset.student),state,result.teachers));
+  });
+}
+async function studentDetail(token,id,state,teachers,notice='') {
+  const {student,progress,attempts} = await api('students/'+id);
+  if (!current(token)) return;
+  const assignments = user.isAdmin ? teachers.map(teacher=>`<option value="${teacher.id}" ${teacher.id===student.teacherId ? 'selected' : ''}>${esc(teacher.name)} · ${esc(teacher.classCode)}</option>`).join('') :
+    `<option value="${student.teacherId}" selected>${esc(student.teacherName)} · ${esc(student.classCode)}</option>`;
+  view(student.name, `${button('back-students','Quay về danh sách',true)}
+    ${notice ? `<p role="status" class="act-note">${esc(notice)}</p>` : ''}
+    <form id="edit-student" class="act-report-filters act-edit-student"><label>Khối lớp<select name="grade"><option value="">Chưa có khối</option>${gradeOptions(student.grade)}</select></label>
+    <label>Lớp của giáo viên<select name="teacherId"><option value="">Chưa xếp lớp</option>${assignments}</select></label><button class="act-btn">Lưu thay đổi</button></form>
+    ${progressMarkup(progress)}${historyMarkup()}`, 'Hồ sơ học sinh');
+  attachHistory(attempts);
+  action('back-students',()=>studentList(token,state));
+  submit('edit-student',async ()=>{
+    const form = byId('edit-student').elements;
+    const changes = {};
+    const grade = Number(form.grade.value) || null;
+    const teacherId = Number(form.teacherId.value) || null;
+    if (grade && grade!==student.grade) changes.grade = grade;
+    if (teacherId!==student.teacherId) changes.teacherId = teacherId;
+    if (!Object.keys(changes).length) return error('Chưa có thông tin thay đổi.');
+    await api('students/'+id,changes);
+    if (!user.isAdmin && teacherId===null) return studentList(token,{...state,offset:0},'Đã đưa học sinh ra khỏi lớp.');
+    await studentDetail(token,id,state,teachers,'Đã lưu thông tin học sinh.');
+  });
 }
 
 function classroomHome() {
@@ -464,6 +551,7 @@ export async function openActivity(nextMode, args = {}) {
     if (mode === 'account') accountPage();
     if (mode === 'practice' || mode === 'exam') await startPage(token);
     if (mode === 'progress') await progressPage(token);
+    if (mode === 'students') await studentList(token);
     if (mode === 'classroom') {
       if (options.code) await enterRoom(options.code); else classroomHome();
     }

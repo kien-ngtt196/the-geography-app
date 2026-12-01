@@ -4,11 +4,14 @@ import { resolve, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from 'node:crypto';
-import { one, all, run, teacherKey, hosted } from './storage.js';
+import { one, run, teacherKey } from './storage.js';
 import { fail, gradeAttempt, lessons, safeQuestion, selectQuestions } from './learning.js';
 import { roomAction, roomQR } from './rooms.js';
 import { pages } from './public/routes.js';
 import { chapters } from './content/chapters.js';
+import { textbookLessons } from './content/lesson-index.js';
+import { lessonMindmaps } from './content/lesson-mindmaps.js';
+import { isAdminLogin, learningProgress, legacyClassResults, studentManagement } from './study-progress.js';
 
 const derive = promisify(scrypt);
 const files = fileURLToPath(new URL('./public/',import.meta.url));
@@ -63,10 +66,15 @@ async function jsonBody(req) {
   } catch {}
   fail(400,'Dữ liệu gửi lên không hợp lệ.');
 }
-function currentUser(id) {
-  return id ? one(`SELECT u.id,u.name,CASE WHEN u.guest_until IS NULL THEN u.role ELSE 'guest' END role,
+async function currentUser(id) {
+  if (!id) return null;
+  const row = await one(`SELECT u.id,u.name,u.login,CASE WHEN u.guest_until IS NULL THEN u.role ELSE 'guest' END role,
     u.grade,COALESCE(u.class_code,t.class_code,'') "classCode"
-    FROM users u LEFT JOIN users t ON t.id=u.teacher_id WHERE u.id=? AND (u.guest_until IS NULL OR u.guest_until>?)`,id,Date.now()) : null;
+    FROM users u LEFT JOIN users t ON t.id=u.teacher_id WHERE u.id=? AND (u.guest_until IS NULL OR u.guest_until>?)`,id,Date.now());
+  if (!row) return null;
+  const {login,...user} = row;
+  if (user.role === 'teacher' && isAdminLogin(login)) user.isAdmin = true;
+  return user;
 }
 async function setSession(res, userId, expires = Date.now()+month) {
   const secret = randomBytes(32).toString('hex');
@@ -111,34 +119,6 @@ async function authenticate(path,body) {
   }
 }
 
-async function progress(user) {
-  const attempts = await all('SELECT grade,mode,lesson,date,result FROM attempts WHERE user_id=? AND result IS NOT NULL ORDER BY date DESC',user.id);
-  const misses = new Map();
-  const history = attempts.map(({result,...a}) => {
-    const {score,total,items} = JSON.parse(result);
-    for (const item of items) {
-      if (!item.lessonId || item.correct === null) continue;
-      const key = a.grade+'|'+item.lessonId;
-      const v = misses.get(key) || {incorrect:0,count:0};
-      v.count++; v.incorrect+=Number(!item.correct); misses.set(key,v);
-    }
-    return {...a,score,total};
-  });
-  const weakest = [...misses].filter(([,v])=>v.incorrect).sort((a,b)=>b[1].incorrect/b[1].count-a[1].incorrect/a[1].count)[0];
-  let recommendation = null;
-  if (weakest) {
-    const [g,id] = weakest[0].split('|');
-    const l = lessons(+g).find(l=>l.id===id);
-    if (l) recommendation={grade:+g,id,title:l.title};
-  }
-  const scoreExpression = hosted ? "CAST(CAST(a.result AS JSON) ->> 'score' AS DOUBLE PRECISION)" : "json_extract(a.result,'$.score')";
-  const students = user.role==='teacher' ? await all(`SELECT u.name,CAST(COUNT(a.id) AS INTEGER) attempts,
-    COALESCE(SUM(${scoreExpression}),0) score,CAST(COUNT(a.id)*10 AS INTEGER) total, MAX(a.date) "lastDate",
-    (SELECT lesson FROM attempts WHERE user_id=u.id AND result IS NOT NULL ORDER BY date DESC LIMIT 1) "lastLesson"
-    FROM users u LEFT JOIN attempts a ON a.user_id=u.id AND a.result IS NOT NULL
-    WHERE u.teacher_id=? GROUP BY u.id ORDER BY u.name`,user.id) : [];
-  return {attempts:history,students,recommendation};
-}
 async function handle(req,res) {
   const url = new URL(req.url,'http://localhost');
   const path = decodeURIComponent(url.pathname), method = req.method;
@@ -191,7 +171,20 @@ async function handle(req,res) {
     mustLogin();
     const grade = Number(url.searchParams.get('grade'));
     if (!Object.hasOwn(chapters,grade)) fail(400,'Hãy chọn lớp 8 hoặc lớp 9.');
-    output={chapters:chapters[grade]};
+    const catalog = new Map(lessons(grade).map(lesson=>[lesson.id,lesson.questions.length]));
+    const topicIds = grade===8 ? ['g8_l13','g8_l14'] : ['g9_dothi','g9_l21','g9_biendong'];
+    const topicCount = chapters[grade].length-topicIds.length;
+    output={chapters:chapters[grade].map((chapter,index)=>({
+      id:chapter.id, name:chapter.name, lessons:index<topicCount ? textbookLessons(grade,index).map(({branches,...lesson})=>({
+        ...lesson, name:`Bài ${lesson.number}. ${lesson.name}`, branches:lessonMindmaps[grade][lesson.number],
+        illustration:{photo:chapter.branches[branches[0]][3].photo,caption:chapter.branches[branches[0]][3].caption},
+        practiceCount:catalog.get(lesson.id) || 0
+      })) : [{
+        id:topicIds[index-topicCount], name:chapter.name, page:chapter.pages.split('–')[0],
+        branches:chapter.branches.map(([title,keyword,detail])=>[title,detail,keyword]),
+        illustration:{photo:chapter.photo,caption:chapter.caption}, practiceCount:catalog.get(topicIds[index-topicCount]) || 0
+      }]
+    }))};
   } else if (method==='POST' && path==='/api/guest-login') {
     if (user && user.role !== 'guest') fail(409,'Hãy đăng xuất trước khi mở phiên khách.');
     if (user) output={user};
@@ -223,7 +216,11 @@ async function handle(req,res) {
     await run('UPDATE users SET grade=? WHERE id=? AND grade IS NULL',grade,user.id);
     output={user:await currentUser(user.id)};
   } else if (method==='GET' && path==='/api/progress') {
-    mustLogin(); output=await progress(user);
+    mustLogin();
+    const personal = await learningProgress(user.id);
+    output={...personal,students:user.role==='teacher' ? await legacyClassResults(user.id) : []};
+  } else if (/^\/api\/students(?:\/\d+)?$/.test(path)) {
+    output=await studentManagement(user,method,path.split('/')[3],url.searchParams,body);
   } else if (method==='POST' && path==='/api/attempts') {
     if (!['practice','exam'].includes(body.mode)) fail(400,'Chế độ không hợp lệ.');
     if (body.mode==='exam') mustLogin();

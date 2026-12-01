@@ -201,3 +201,32 @@
 #activity .act-number { display: flex; align-items: stretch; border: 1px solid #9eafa1; border-radius: 9px; background: #f1f4eb; }
 #activity .act-number input { border: 0; }
 #activity .act-number span { align-self: center; padding-inline: 10px; font-size: .93rem; }
+
+#activity .act-grade-progress { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+#activity .act-grade-progress article { padding: 15px; background: #f0f5eb; border: 1px solid #cfddcf; border-radius: 12px; }
+#activity .act-grade-progress article:nth-child(2) { background: #eef3f6; border-color: #d0dfe3; }
+#activity .act-grade-progress h2 { font: 650 1.28rem var(--serif); margin: 0 0 9px; }
+#activity .act-grade-progress label { display: block; font-size: .86rem; }
+#activity .act-grade-progress label strong { float: right; }
+#activity .act-grade-progress progress { display: block; margin: 8px 0 12px; }
+#activity .act-grade-progress dl { display: flex; flex-wrap: wrap; gap: 7px 17px; margin: 0; font-size: .8rem; }
+#activity .act-grade-progress dt, #activity .act-student-row small, #activity .act-progress-caption { color: #466658; }
+#activity .act-grade-progress dd { margin: 1px 0 0; font-weight: 700; }
+#activity .act-progress-caption { margin: 8px 0 19px; font-size: .82rem; }
+#activity .act-report-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+#activity .act-report-filters label { display: grid; flex: 1 1 145px; gap: 4px; font-size: .84rem; }
+#activity .act-report-filters .act-btn { min-height: 44px; }
+#activity .act-edit-student { margin-block: 12px 17px; }
+#activity .act-students { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+#activity .act-student-row {
+  display: grid; width: 100%; grid-template-columns: minmax(0,1.7fr) repeat(3,minmax(0,1fr));
+  gap: 9px; text-align: left; background: #fbfbf4; color: #265440; border: 1px solid #d0ddcf;
+  border-radius: 9px; padding: 12px; cursor: pointer;
+}
+#activity .act-student-row:hover { background: #e3efdf; border-color: #7aa189; }
+#activity .act-student-row small { display: block; margin-top: 3px; font-size: .76rem; }
+#activity .act-student-row strong, #activity .act-student-row b { overflow-wrap: anywhere; }
+@media (max-width: 540px) {
+  #activity .act-student-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  #activity .act-grade-progress { grid-template-columns: 1fr; }
+}

@@ -86,9 +86,12 @@ export function gradeAttempt(questions, answers, mode) {
   let score = 0;
   const items = questions.map(q => {
     if (q.reviewOnly) return { id:q.id, correct:null, answer:q.answer, lessonId:q.lessonId };
-    const part = fraction(q, answers[q.id]);
+    const value = answers[q.id];
+    const entered = Array.isArray(value) ? value : [value];
+    const answered = entered.some(entry=>typeof entry==='string' && entry.trim().length>0);
+    const part = fraction(q,value);
     score += part * (mode === 'exam' ? weights[q.type] / counts[q.type] / weightSum : 1 / scored.length);
-    return { id:q.id, correct:part === 1, answer:q.answer, lessonId:q.lessonId, explanation:q.explanation || '' };
+    return { id:q.id, correct:part === 1, answered, answer:q.answer, lessonId:q.lessonId, explanation:q.explanation || '' };
   });
   const result = { score: Math.round(score * 1000) / 100, total:10, items };
   if (mode === 'exam') result.objectiveScore = Math.round(score * 700) / 100;
