@@ -12,20 +12,30 @@ const header = document.querySelector('.site-head');
 header.innerHTML = `<div class="head-inner">
   <a href="/" class="brand"><img src="/atlas/mark.svg" width="40" height="40" alt="">Atlat Việt</a>
   <nav class="main-nav" aria-label="Điều hướng chính">${links.map(([href,label,d])=>`<a href="${href}"${path === href ? ' aria-current="page"' : ''}>${icon(d)}${label}</a>`).join('')}</nav>
-  <a href="/tai-khoan" class="account-btn">${icon('M16 8a4 4 0 1 0-8 0 4 4 0 0 0 8 0 M4 21q0-7 8-7t8 7')}<span>Đăng nhập</span></a>
+  <a href="/tai-khoan" class="account-btn">${icon('M16 8a4 4 0 1 0-8 0 4 4 0 0 0 8 0 M4 21q0-7 8-7t8 7')}
+    <span class="account-label"><span class="account-name">Đăng nhập</span><span class="account-role" hidden><span aria-hidden="true">| </span><span class="account-role-name"></span></span></span>
+  </a>
 </div>`;
 
+const account = header.querySelector('.account-btn');
+const accountName = account.querySelector('.account-name');
+const accountRole = account.querySelector('.account-role');
+const accountRoleName = accountRole.querySelector('.account-role-name');
+const roleLabels = {teacher:'Giáo viên',student:'Học sinh'};
 let accountRevision = 0;
 let stopAccount;
 async function updateAccount() {
-  const account = header.querySelector('.account-btn');
   const token = ++accountRevision;
   stopAccount?.();
   stopAccount = beginLoading(account);
   try {
     const response = await fetch('/api/me',{cache:'no-store'});
     const {user} = await response.json();
-    if (token===accountRevision) account.querySelector('span').textContent = user?.name || 'Đăng nhập';
+    if (token !== accountRevision) return;
+    const role = user?.isAdmin ? 'Admin' : roleLabels[user?.role];
+    accountName.textContent = user?.name || 'Đăng nhập';
+    accountRoleName.textContent = role || '';
+    accountRole.hidden = !role;
   } catch {} finally {
     if (token===accountRevision) { stopAccount(); stopAccount = undefined; }
   }

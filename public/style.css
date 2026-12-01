@@ -50,8 +50,11 @@ i svg { width: 1.1rem; height: 1.1rem; }
   display: inline-flex; align-items: center; gap: 8px;
   padding: 9px 13px; border-radius: 8px; font-size: .9rem; font-weight: 600;
 }
-.account-btn { border: 1px solid #b6c5b3; max-width: 46vw; }
-.account-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-btn { border: 1px solid #b6c5b3; max-width: 46vw; min-width: 0; }
+.account-btn > svg { flex: none; }
+.account-label { display: flex; align-items: baseline; gap: .4em; min-width: 0; white-space: nowrap; }
+.account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.account-role { flex: none; color: #50685b; font-size: .85em; font-weight: 400; }
 .atlas-shell { padding-block: 24px 54px; }
 
 
