@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { scryptSync } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { lessons, fraction, selectQuestions, safeQuestion, gradeAttempt } from '../learning.js';
 import { placeMedia } from '../public/map-place-media.js';
@@ -82,6 +83,11 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   process.env.HOST = '127.0.0.1';
   process.env.TEACHER_KEY = 'local-test-only';
   process.env.ADMIN_LOGINS = 'Quản trị thử';
+  const provisionedName = 'Quản trị độc lập thử';
+  const provisionedPassword = 'local-admin-test-password';
+  const adminSalt = 'a'.repeat(32);
+  process.env.PROVISION_ADMIN = JSON.stringify({name:provisionedName,
+    passwordHash:adminSalt+':'+scryptSync(provisionedPassword,adminSalt,64).toString('hex')});
   const {server} = await import('../server.js');
   if (!server.listening) await once(server,'listening');
   t.after(()=>new Promise(resolve=>server.close(resolve)));
@@ -223,6 +229,18 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     const second = await otherTeacher('register',{name:'Giáo viên lớp khác',password:'example123',role:'teacher',teacherKey:process.env.TEACHER_KEY});
     const adminUser = await admin('register',{name:'Quản trị thử',password:'example123',role:'teacher',teacherKey:process.env.TEACHER_KEY});
     assert.equal(adminUser.user.isAdmin,true);
+    const standalone = browser();
+    await standalone('register',{name:provisionedName,password:'example123',role:'student',grade:9},409);
+    await standalone('login',{name:provisionedName,password:'invalid-password'},401);
+    const {user:standaloneUser} = await standalone('login',{name:provisionedName,password:provisionedPassword});
+    assert.equal(standaloneUser.isAdmin,true);
+    assert.equal(standaloneUser.classCode,'');
+    const standaloneRoster = await standalone('students');
+    assert.ok(standaloneRoster.students.some(s=>s.id===id));
+    assert.ok(!standaloneRoster.teachers.some(s=>s.id===standaloneUser.id));
+    await standalone('students/'+id,{teacherId:standaloneUser.id},400);
+    await standalone('logout',{});
+    assert.deepEqual((await standalone('login',{name:provisionedName,password:provisionedPassword})).user,standaloneUser);
     await demo('guest-login',{});
     await stranger('students',undefined,401);
     await demo('students',undefined,403);

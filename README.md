@@ -17,6 +17,8 @@ Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã 
 
 Để cấp quyền quản trị, đặt biến môi trường `ADMIN_LOGINS` thành tên đăng nhập của các tài khoản giáo viên đã đăng ký, phân cách bằng dấu chấm phẩy nếu có nhiều tên. Khi thay đổi trên Vercel, triển khai lại để cấu hình có hiệu lực.
 
+Để tạo tài khoản quản trị độc lập, đặt Secret `PROVISION_ADMIN` chứa JSON gồm `name` và `passwordHash`. Giá trị `passwordHash` gồm salt 16 byte dạng hex, dấu `:` và hàm băm `scrypt` 64 byte dạng hex, dùng chuỗi hex của salt làm đầu vào. Lần đăng nhập đầu tạo tài khoản và lưu quyền trong cơ sở dữ liệu. Sau đó có thể gỡ Secret và triển khai lại.
+
 ## Workflow học và dạy
 
 | Người dùng | Thao tác | Kết quả |

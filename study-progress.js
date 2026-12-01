@@ -93,7 +93,7 @@ export async function studentManagement(user,method,record,params,body) {
       ${classJoin} WHERE ${conditions.join(' AND ')} ORDER BY u.login,u.id LIMIT ? OFFSET ?`,...args,pageSize+1,offset);
     const teachers = user.isAdmin ? await all(`SELECT t.id,t.name,t.class_code "classCode",
       (SELECT CAST(COUNT(*) AS INTEGER) FROM users u WHERE ${learner} AND u.teacher_id=t.id) "studentCount"
-      FROM users t WHERE t.role='teacher' ORDER BY t.login,t.id`) : [];
+      FROM users t WHERE t.role='teacher' AND t.class_code IS NOT NULL ORDER BY t.login,t.id`) : [];
     return {students:rows.slice(0,pageSize),teachers,next:rows.length>pageSize ? offset+pageSize : null};
   }
   if (!record) fail(405,'Phương thức không hợp lệ.');
@@ -112,7 +112,7 @@ export async function studentManagement(user,method,record,params,body) {
       if (teacherId !== null) {
         if (!user.isAdmin) fail(403,'Học sinh tham gia lớp bằng mã giáo viên.');
         if (!Number.isSafeInteger(teacherId) || teacherId < 1 || teacherId > 2147483647 ||
-            !await one("SELECT id FROM users WHERE id=? AND role='teacher'",teacherId)) fail(400,'Không tìm thấy giáo viên.');
+            !await one("SELECT id FROM users WHERE id=? AND role='teacher' AND class_code IS NOT NULL",teacherId)) fail(400,'Không tìm thấy lớp của giáo viên.');
       }
       fields.push('teacher_id=?');
       values.push(teacherId);

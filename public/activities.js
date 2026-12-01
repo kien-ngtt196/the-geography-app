@@ -80,7 +80,9 @@ function accountPage(register = false) {
     }
     const role = user.isAdmin ? 'Quản trị viên' : user.role === 'teacher' ? 'Giáo viên' : user.grade ? 'Học sinh lớp ' + user.grade : 'Học sinh';
     const gradeForm = user.role === 'student' && !user.grade ? '<form id="set-grade" class="act-form"><label>Khối lớp<select name="grade"><option value="8">Lớp 8</option><option value="9">Lớp 9</option></select></label><button class="act-btn">Lưu khối lớp</button></form>' : '';
-    view(user.name, `<dl class="act-data"><dt>Vai trò</dt><dd>${role}</dd><dt>Mã lớp</dt><dd>${esc(user.classCode || 'Chưa tham gia lớp')}</dd></dl>${gradeForm}${user.role === 'student' ? '<form id="class-code" class="act-form"><label>Tham gia lớp bằng mã giáo viên cung cấp<input name="classCode" required maxlength="32"></label><button class="act-btn">Lưu lớp</button></form>' : ''}<div class="act-actions"><a class="act-btn" href="${user.role === 'teacher' ? '/quan-ly-hoc-sinh' : '/so-hoc-tap'}">${user.role === 'teacher' ? 'Quản lý học sinh' : 'Sổ học tập'}</a>${button('logout','Đăng xuất',true)}</div>`, 'Tài khoản');
+    const classInfo = user.isAdmin && !user.classCode ? '' : `<dt>Mã lớp</dt><dd>${esc(user.classCode || 'Chưa tham gia lớp')}</dd>`;
+    const accountAction = user.isAdmin ? 'Quản lý lớp và học sinh' : user.role === 'teacher' ? 'Quản lý học sinh' : 'Sổ học tập';
+    view(user.name, `<dl class="act-data"><dt>Vai trò</dt><dd>${role}</dd>${classInfo}</dl>${gradeForm}${user.role === 'student' ? '<form id="class-code" class="act-form"><label>Tham gia lớp bằng mã giáo viên cung cấp<input name="classCode" required maxlength="32"></label><button class="act-btn">Lưu lớp</button></form>' : ''}<div class="act-actions"><a class="act-btn" href="${user.role === 'teacher' ? '/quan-ly-hoc-sinh' : '/so-hoc-tap'}">${accountAction}</a>${button('logout','Đăng xuất',true)}</div>`, 'Tài khoản');
     if (gradeForm) submit('set-grade', async () => {
       const result = await api('student-grade', Object.fromEntries(new FormData(byId('set-grade'))));
       user = result.user;

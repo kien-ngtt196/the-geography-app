@@ -20,6 +20,20 @@ const month = 30*86400000;
 const guestLifetime = 86400000;
 const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.ttf':'font/ttf'};
 const limits = new Map();
+const loginFor = name => name.trim().normalize('NFC').toLocaleLowerCase('vi');
+function configuredAdministrator() {
+  if (!process.env.PROVISION_ADMIN) return null;
+  try {
+    const {name, passwordHash} = JSON.parse(process.env.PROVISION_ADMIN);
+    if (typeof name === 'string' && loginFor(name) && name.length <= 64 &&
+        typeof passwordHash === 'string' && /^[a-f0-9]{32}:[a-f0-9]{128}$/.test(passwordHash)) {
+      return {name:name.trim().normalize('NFC'), login:loginFor(name), passwordHash};
+    }
+  } catch {}
+  console.error('Invalid PROVISION_ADMIN configuration');
+  return null;
+}
+const administrator = configuredAdministrator();
 function limit(key, maximum) {
   const previous = limits.get(key);
   const bucket = previous?.until > Date.now() ? previous : {count:0,until:Date.now()+600000};
@@ -68,12 +82,12 @@ async function jsonBody(req) {
 }
 async function currentUser(id) {
   if (!id) return null;
-  const row = await one(`SELECT u.id,u.name,u.login,CASE WHEN u.guest_until IS NULL THEN u.role ELSE 'guest' END role,
+  const row = await one(`SELECT u.id,u.name,u.login,u.site_admin,CASE WHEN u.guest_until IS NULL THEN u.role ELSE 'guest' END role,
     u.grade,COALESCE(u.class_code,t.class_code,'') "classCode"
     FROM users u LEFT JOIN users t ON t.id=u.teacher_id WHERE u.id=? AND (u.guest_until IS NULL OR u.guest_until>?)`,id,Date.now());
   if (!row) return null;
-  const {login,...user} = row;
-  if (user.role === 'teacher' && isAdminLogin(login)) user.isAdmin = true;
+  const {login,site_admin,...user} = row;
+  if (user.role === 'teacher' && (site_admin === 1 || isAdminLogin(login))) user.isAdmin = true;
   return user;
 }
 async function setSession(res, userId, expires = Date.now()+month) {
@@ -93,13 +107,20 @@ async function authenticate(path,body) {
   const name = typeof body.name === 'string' ? body.name.trim().normalize('NFC') : '';
   const password = body.password;
   if (!name || name.length>64 || typeof password!=='string' || password.length>256) fail(400,'Tên hoặc mật khẩu không hợp lệ.');
-  const login = name.toLocaleLowerCase('vi');
+  const login = loginFor(name);
   if (path.endsWith('/login')) {
     const row = await one('SELECT id,password FROM users WHERE login=? AND guest_until IS NULL',login);
-    const [salt,h] = (row?.password || 'empty:'+ '00'.repeat(64)).split(':');
+    const provision = !row && login === administrator?.login ? administrator : null;
+    const [salt,h] = (row?.password || provision?.passwordHash || 'empty:'+ '00'.repeat(64)).split(':');
     const key = await derive(password,salt,64);
-    if (!timingSafeEqual(key,Buffer.from(h,'hex')) || !row) fail(401,'Tên hoặc mật khẩu chưa đúng.');
-    return row.id;
+    if (!timingSafeEqual(key,Buffer.from(h,'hex')) || !(row || provision)) fail(401,'Tên hoặc mật khẩu chưa đúng.');
+    if (row) return row.id;
+    const created = await one(`INSERT INTO users(name,login,password,role,site_admin) VALUES(?,?,?,'teacher',1)
+      ON CONFLICT DO NOTHING RETURNING id`,provision.name,provision.login,provision.passwordHash);
+    if (created) return created.id;
+    const concurrent = await one('SELECT id FROM users WHERE login=? AND site_admin=1 AND password=?',login,provision.passwordHash);
+    if (concurrent) return concurrent.id;
+    fail(409,'Tên đăng nhập đã được dùng.');
   }
   if (!['teacher','student'].includes(body.role) || password.length<8) fail(400,'Chọn vai trò và nhập mật khẩu từ 8 ký tự.');
   const teacher = body.role === 'teacher';
@@ -107,6 +128,7 @@ async function authenticate(path,body) {
   if (!teacher && ![8,9].includes(grade)) fail(400,'Hãy chọn khối lớp của học sinh.');
   if (teacher && !teacherKey) fail(503,'Máy chủ chưa được cấu hình mã đăng ký giáo viên.');
   if (teacher && hash(String(body.teacherKey || '')) !== hash(teacherKey)) fail(403,'Mã đăng ký giáo viên chưa đúng.');
+  if (login === administrator?.login) fail(409,'Tên đăng nhập đã được dùng.');
   const teacherId = !teacher && body.classCode ? await teacherByCode(body.classCode) : null;
   const salt = randomBytes(16).toString('hex');
   const digest = (await derive(password,salt,64)).toString('hex');
