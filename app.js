@@ -5,13 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from 'node:crypto';
 import { one, run, teacherKey } from './storage.js';
-import { fail, gradeAttempt, lessons, safeQuestion, selectQuestions } from './learning.js';
+import { fail, gradeAttempt, isRoomQuestion, lessons, safeQuestion, selectQuestions } from './learning.js';
 import { roomAction, roomQR } from './rooms.js';
 import { pages } from './public/routes.js';
 import { chapters } from './content/chapters.js';
-import { textbookLessons } from './content/lesson-index.js';
+import { textbookLessons, textbookLessonTitle } from './content/lesson-index.js';
 import { lessonMindmaps } from './content/lesson-mindmaps.js';
-import { isAdminLogin, learningProgress, studentManagement } from './study-progress.js';
+import { isAdminLogin, learningProgress, recordStudentVisit, studentManagement } from './study-progress.js';
 import { classGrade } from './public/school-classes.js';
 
 const derive = promisify(scrypt);
@@ -87,6 +87,7 @@ async function currentUser(id) {
     grade,school_class "className" FROM users WHERE id=? AND (guest_until IS NULL OR guest_until>?)`,id,Date.now());
   if (!row) return null;
   const {login,site_admin,...user} = row;
+  if (!classGrade(user.className)) user.className = null;
   if (user.role !== 'guest') user.username = login;
   if (user.role === 'teacher' && (site_admin === 1 || isAdminLogin(login))) user.isAdmin = true;
   return user;
@@ -125,7 +126,7 @@ async function authenticate(path,body) {
   if (!name || name.length>64) fail(400,'Nhập họ và tên hiển thị từ 1 đến 64 ký tự.');
   const className = teacher ? null : body.className;
   const grade = classGrade(className);
-  if (!teacher && !grade) fail(400,'Hãy chọn một lớp từ 8/1 đến 8/8 hoặc 9/1 đến 9/8.');
+  if (!teacher && !grade) fail(400,'Hãy chọn một lớp từ 8/1 đến 8/7 hoặc 9/1 đến 9/8.');
   if (teacher && !teacherKey) fail(503,'Máy chủ chưa được cấu hình mã đăng ký giáo viên.');
   if (teacher && hash(String(body.teacherKey || '')) !== hash(teacherKey)) fail(403,'Mã đăng ký giáo viên chưa đúng.');
   if (login === administrator?.login) fail(409,'Tên đăng nhập đã được dùng.');
@@ -181,26 +182,39 @@ async function handle(req,res) {
   }
   let output;
   if (method==='GET' && path==='/api/me') output={user};
+  else if (method==='POST' && path==='/api/visits') {
+    mustLogin();
+    if (user.role!=='student') fail(403,'Chỉ ghi lượt truy cập của học sinh.');
+    if (typeof body.id!=='string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.id)) fail(400,'Mã lượt truy cập không hợp lệ.');
+    limit('visit:'+user.id,360);
+    await recordStudentVisit(user.id,body.id.toLowerCase());
+    output={ok:true};
+  }
   else if (method==='GET' && path==='/api/catalog') {
     mustLogin();
     const grade = Number(url.searchParams.get('grade'));
-    output={lessons:lessons(grade).map(({id,title,summary,questions})=>({id,title,summary,count:questions.length}))};
+    output={lessons:lessons(grade).map(({id,title,summary,questions})=>({
+      id,title,summary,count:questions.length,roomCount:questions.filter(isRoomQuestion).length,
+      roomTitle:textbookLessonTitle(grade,{id,title})
+    }))};
   } else if (method==='GET' && path==='/api/chapters') {
     mustLogin();
     const grade = Number(url.searchParams.get('grade'));
     if (!Object.hasOwn(chapters,grade)) fail(400,'Hãy chọn lớp 8 hoặc lớp 9.');
-    const catalog = new Map(lessons(grade).map(lesson=>[lesson.id,lesson.questions.length]));
+    const catalog = new Map(lessons(grade).map(({id,questions})=>[id,{
+      practiceCount:questions.length,roomCount:questions.filter(isRoomQuestion).length
+    }]));
     const topicIds = grade===8 ? ['g8_l13','g8_l14'] : ['g9_dothi','g9_l21','g9_biendong'];
     const topicCount = chapters[grade].length-topicIds.length;
-    output={chapters:chapters[grade].map((chapter,index)=>({
+    output={canHost:user.role==='teacher',chapters:chapters[grade].map((chapter,index)=>({
       id:chapter.id, name:chapter.name, lessons:index<topicCount ? textbookLessons(grade,index).map(({branches,...lesson})=>({
         ...lesson, name:`Bài ${lesson.number}. ${lesson.name}`, branches:lessonMindmaps[grade][lesson.number],
         illustration:{photo:chapter.branches[branches[0]][3].photo,caption:chapter.branches[branches[0]][3].caption},
-        practiceCount:catalog.get(lesson.id) || 0
+        ...catalog.get(lesson.id)
       })) : [{
         id:topicIds[index-topicCount], name:chapter.name, page:chapter.pages.split('–')[0],
         branches:chapter.branches.map(([title,keyword,detail])=>[title,detail,keyword]),
-        illustration:{photo:chapter.photo,caption:chapter.caption}, practiceCount:catalog.get(topicIds[index-topicCount]) || 0
+        illustration:{photo:chapter.photo,caption:chapter.caption}, ...catalog.get(topicIds[index-topicCount])
       }]
     }))};
   } else if (method==='POST' && path==='/api/guest-login') {
@@ -228,7 +242,9 @@ async function handle(req,res) {
     if (user.role !== 'student') fail(403,'Chỉ học sinh được chọn lớp.');
     const grade = classGrade(body.className);
     if (!grade) fail(400,'Hãy chọn một lớp hợp lệ.');
-    const saved = await run('UPDATE users SET school_class=?, grade=? WHERE id=? AND school_class IS NULL',body.className,grade,user.id);
+    if (user.className) fail(409,'Lớp đã được chọn. Hãy nhờ giáo viên nếu cần đổi lớp.');
+    const saved = await run(`UPDATE users SET school_class=?, grade=? WHERE id=?
+      AND (school_class IS NULL OR school_class='8/8')`,body.className,grade,user.id);
     if (!saved) fail(409,'Lớp đã được chọn. Hãy nhờ giáo viên nếu cần đổi lớp.');
     output={user:await currentUser(user.id)};
   } else if (method==='GET' && path==='/api/progress') {
@@ -247,7 +263,8 @@ async function handle(req,res) {
     const label = body.mode==='exam' && body.examPaper==='midterm1' ? 'Giữa kì I · Phần trắc nghiệm' :
       lessons(grade).find(l=>l.id===lessonId)?.title || (user?'Ôn tập tổng hợp':'Trải nghiệm');
     const id = randomUUID(), expiresAt = body.mode==='exam' ? Date.now()+45*60000 : null;
-    await run('INSERT INTO attempts VALUES(?,?,?,?,?,?,?,?,NULL,?)',id,session.token,user?.id || null,grade,body.mode,label,JSON.stringify(questions),expiresAt,new Date().toISOString());
+    await run(`INSERT INTO attempts(id,owner,user_id,grade,mode,lesson,questions,expires,date)
+      VALUES(?,?,?,?,?,?,?,?,?)`,id,session.token,user?.id || null,grade,body.mode,label,JSON.stringify(questions),expiresAt,new Date().toISOString());
     output={id,questions:questions.map(safeQuestion),expiresAt};
   } else if (method==='POST' && /^\/api\/attempts\/[\w-]+\/submit$/.test(path)) {
     const attempt=await one('SELECT * FROM attempts WHERE id=?',path.split('/')[3]);
@@ -257,7 +274,8 @@ async function handle(req,res) {
       if (attempt.expires && Date.now()>Number(attempt.expires)+15000) fail(409,'Đã hết thời gian nộp bài.');
       if (!body.answers || typeof body.answers!=='object' || Array.isArray(body.answers)) fail(400,'Cần gửi câu trả lời.');
       output=gradeAttempt(JSON.parse(attempt.questions),body.answers,attempt.mode);
-      const saved = await one('UPDATE attempts SET result=? WHERE id=? AND result IS NULL RETURNING result',JSON.stringify(output),attempt.id);
+      const saved = await one('UPDATE attempts SET result=?,submitted_at=? WHERE id=? AND result IS NULL RETURNING result',
+        JSON.stringify(output),new Date().toISOString(),attempt.id);
       if (!saved) output=JSON.parse((await one('SELECT result FROM attempts WHERE id=?',attempt.id)).result);
     }
   } else if (path.startsWith('/api/rooms')) {

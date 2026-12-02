@@ -24,13 +24,18 @@ const schema = `
   CREATE TABLE IF NOT EXISTS attempts(
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, user_id INTEGER REFERENCES users(id),
     grade INTEGER NOT NULL, mode TEXT NOT NULL, lesson TEXT NOT NULL, questions TEXT NOT NULL,
-    expires BIGINT, result TEXT, date TEXT NOT NULL
+    expires BIGINT, result TEXT, date TEXT NOT NULL, submitted_at TEXT
   );
   CREATE INDEX IF NOT EXISTS attempts_user ON attempts(user_id,date);
+  CREATE TABLE IF NOT EXISTS student_visits(
+    user_id INTEGER NOT NULL REFERENCES users(id), visit_id TEXT NOT NULL, day TEXT NOT NULL,
+    PRIMARY KEY(user_id,visit_id)
+  );
+  CREATE INDEX IF NOT EXISTS student_visits_user_day ON student_visits(user_id,day);
   CREATE TABLE IF NOT EXISTS rooms(
     code TEXT PRIMARY KEY, teacher INTEGER NOT NULL REFERENCES users(id), team_mode INTEGER NOT NULL,
     state TEXT NOT NULL, idx INTEGER NOT NULL, questions TEXT NOT NULL, created BIGINT NOT NULL,
-    grade INTEGER CHECK(grade IN (8,9)), question_started BIGINT
+    grade INTEGER CHECK(grade IN (8,9)), question_started BIGINT, lesson_title TEXT
   );
   CREATE TABLE IF NOT EXISTS players(
     code TEXT NOT NULL REFERENCES rooms(code), token TEXT NOT NULL, name TEXT NOT NULL, team TEXT NOT NULL,
@@ -41,7 +46,8 @@ const schema = `
     PRIMARY KEY(code,token,idx), FOREIGN KEY(code,token) REFERENCES players(code,token)
   );
 `;
-const addedColumns = [['rooms','question_started','BIGINT'], ['responses','points','INTEGER'],
+const addedColumns = [['rooms','question_started','BIGINT'], ['rooms','lesson_title','TEXT'],
+  ['attempts','submitted_at','TEXT'], ['responses','points','INTEGER'],
   ['users','guest_until','BIGINT'], ['users','site_admin','INTEGER NOT NULL DEFAULT 0'],
   ['users','school_class',schoolClassType], ['users','name_search','TEXT']];
 

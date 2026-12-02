@@ -1,7 +1,8 @@
 import { randomInt } from 'node:crypto';
 import QRCode from 'qrcode';
 import { one, all, run } from './storage.js';
-import { fail, fraction, selectQuestions, safeQuestion } from './learning.js';
+import { fail, fraction, lessons, selectQuestions, safeQuestion } from './learning.js';
+import { textbookLessonTitle } from './content/lesson-index.js';
 
 function questionTime(question) {
   const base = {'biết':15, 'hiểu':25, 'vận dụng':35}[question.level] ?? 25;
@@ -39,13 +40,17 @@ export async function roomAction({ path, method, body, user, session }) {
   if (path === '/api/rooms' && method === 'POST') {
     if (!['teacher','guest'].includes(user?.role)) fail(403,'Hãy đăng nhập giáo viên hoặc mở phiên khách để tạo phòng.');
     const grade = Number(body.grade);
-    const questions = selectQuestions(grade, null, 'room', false);
+    if (typeof body.lessonId !== 'string' || !body.lessonId) fail(400,'Hãy chọn bài học để tạo trò chơi.');
+    const lesson = lessons(grade).find(item => item.id === body.lessonId);
+    if (!lesson) fail(404,'Bài học không thuộc khối đã chọn.');
+    const questions = selectQuestions(grade, lesson.id, 'room', false);
+    if (!questions.length) fail(400,'Bài học chưa có câu hỏi phù hợp để chơi.');
     let room;
     do {
       const code = String(randomInt(100000,1000000));
-      room = await one(`INSERT INTO rooms(code,teacher,team_mode,state,idx,questions,created,grade)
-        VALUES(?,?,?,'lobby',-1,?,?,?) ON CONFLICT(code) DO NOTHING RETURNING code`,
-      code,user.id,Number(body.teamMode === true),JSON.stringify(questions),Date.now(),grade);
+      room = await one(`INSERT INTO rooms(code,teacher,team_mode,state,idx,questions,created,grade,lesson_title)
+        VALUES(?,?,?,'lobby',-1,?,?,?,?) ON CONFLICT(code) DO NOTHING RETURNING code`,
+      code,user.id,Number(body.teamMode === true),JSON.stringify(questions),Date.now(),grade,textbookLessonTitle(grade,lesson));
     } while (!room);
     return room;
   }
@@ -60,7 +65,8 @@ export async function roomAction({ path, method, body, user, session }) {
   const now = Date.now();
   if (host || player) room = await advanceExpired(room,questions,now);
   if (method === 'GET' && !action) {
-    const state = {code,state:room.state,index:room.idx,count:questions.length,teamMode:!!room.team_mode,host,joined:!!player,answered:false,players:[],stats:[]};
+    const state = {code,state:room.state,index:room.idx,count:questions.length,lessonTitle:room.lesson_title,
+      teamMode:!!room.team_mode,host,joined:!!player,answered:false,players:[],stats:[]};
     if (!player && !host) return state;
     state.players = await all(`SELECT p.name,p.team,CAST(COALESCE(SUM(COALESCE(r.points,r.correct)),0) AS INTEGER) score FROM players p
       LEFT JOIN responses r ON r.code=p.code AND r.token=p.token WHERE p.code=?

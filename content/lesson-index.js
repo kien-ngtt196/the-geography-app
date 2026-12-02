@@ -32,3 +32,8 @@ export function textbookLessons(grade,chapterIndex) {
     id:grade===9 && number===10 ? 'g9_dichvu' : `g${grade}_l${grade===9 && number>10 ? number-1 : number}`
   }));
 }
+
+export function textbookLessonTitle(grade,lesson) {
+  const entry = index[grade].flatMap((_,chapter)=>textbookLessons(grade,chapter)).find(item=>item.id===lesson.id);
+  return entry ? `Bài ${entry.number}. ${entry.name}` : lesson.title;
+}

@@ -1,5 +1,6 @@
 import { beginLoading, loadingMarkup, watchMedia } from './loading.js';
 import { classGrade, schoolClasses, schoolGrades } from './school-classes.js';
+import { activityMarkup } from './activity-report.js';
 
 const dialog = document.getElementById('activity');
 const styles = document.createElement('link');
@@ -333,7 +334,7 @@ async function progressPage(token) {
   attachHistory(result.attempts);
   if (rec) action('recommend', () => location.assign('/luyen-tap?grade='+enc(rec.grade)+'&lesson='+enc(rec.id)));
 }
-async function studentList(token,state={className:'',query:'',offset:0}) {
+async function studentList(token,state={className:'',query:'',offset:0,days:30}) {
   if (!user) {
     view(titles.students, `<p>Đăng nhập bằng tài khoản giáo viên hoặc quản trị viên.</p>${button('staff-login','Đăng nhập')}`);
     action('staff-login',()=>{ returnTo=['students',{}]; return openActivity('account'); });
@@ -343,7 +344,7 @@ async function studentList(token,state={className:'',query:'',offset:0}) {
     view(titles.students,'<p>Tính năng dành cho giáo viên và quản trị viên.</p><a class="act-btn" href="/so-hoc-tap">Mở Sổ học tập của tôi</a>');
     return;
   }
-  const params = new URLSearchParams({className:state.className,q:state.query,offset:state.offset});
+  const params = new URLSearchParams({className:state.className,q:state.query,offset:state.offset,days:state.days});
   const result = await api('students?'+params);
   if (!current(token)) return;
   const classButton = (name,label,count) => `<button type="button" data-class="${esc(name)}" aria-pressed="${state.className===name}">
@@ -356,12 +357,14 @@ async function studentList(token,state={className:'',query:'',offset:0}) {
   const listTitle = state.className === 'unassigned' ? 'Học sinh chưa xếp lớp' : state.className ? 'Học sinh lớp '+state.className : 'Danh sách học sinh';
   const rows = result.students.map(student=>`<li><button type="button" data-student="${student.id}" class="act-student-row">
     <span><strong>${esc(student.name)}</strong><small>${student.className ? 'Lớp '+esc(student.className) : 'Chưa xếp lớp'} · ${esc(student.username)}</small></span>
-    <span><small>Bài đã nộp</small><b>${student.attempts}</b></span><span><small>Điểm thi TB</small><b>${examScore(student.averageExam)}</b></span>
-    <span><small>Lần nộp gần nhất</small><b>${reportDate(student.lastDate)}</b></span>
+    <span><small>Lượt mở trang</small><b>${student.visits}</b></span>
+    <span><small>Bài đã nộp</small><b>${student.periodAttempts}</b></span>
+    <span><small>Điểm thi TB mọi lượt</small><b>${examScore(student.averageExam)}</b></span>
     </button></li>`).join('');
   view(titles.students, `${directory}<div class="act-class-grid act-class-views">${classButton('',user.isAdmin ? 'Tất cả học sinh' : 'Tất cả lớp')}
     ${user.isAdmin ? classButton('unassigned','Chưa xếp lớp',result.unassigned) : ''}</div>${teachers}
     <h2>${esc(listTitle)}</h2>
+    ${activityMarkup(result.activity,table)}
     <form id="find-students" class="act-report-filters"><label>Họ tên hoặc tên đăng nhập<input type="search" name="query" maxlength="64" value="${esc(state.query)}"></label>
     <button class="act-btn">Tìm học sinh</button></form>
     ${rows ? `<ul class="act-students">${rows}</ul>` : '<p>Chưa có học sinh phù hợp với điều kiện tìm kiếm.</p>'}
@@ -370,8 +373,9 @@ async function studentList(token,state={className:'',query:'',offset:0}) {
     const form = byId('find-students').elements;
     return studentList(token,{...state,query:form.query.value,offset:0});
   });
+  submit('report-period',()=>studentList(token,{...state,days:Number(byId('report-period').elements.days.value),offset:0}));
   dialog.querySelectorAll('[data-class]').forEach(control=>{
-    control.onclick = perform(()=>studentList(token,{className:control.dataset.class,query:'',offset:0}));
+    control.onclick = perform(()=>studentList(token,{...state,className:control.dataset.class,query:'',offset:0}));
   });
   if (state.offset>0) action('prev-students',()=>studentList(token,{...state,offset:Math.max(0,state.offset-25)}));
   if (result.next!==null) action('next-students',()=>studentList(token,{...state,offset:result.next}));
@@ -379,42 +383,84 @@ async function studentList(token,state={className:'',query:'',offset:0}) {
     control.onclick = perform(()=>studentDetail(token,Number(control.dataset.student),state));
   });
 }
-async function studentDetail(token,id,state,notice='') {
-  const {student,progress,attempts} = await api('students/'+id);
+async function studentDetail(token,id,state,notice='',days=state.days) {
+  const {student,progress,attempts,activity} = await api('students/'+id+'?days='+days);
   if (!current(token)) return;
   view(student.name, `${button('back-students','Quay về danh sách',true)}
     ${notice ? `<p role="status" class="act-note">${esc(notice)}</p>` : ''}
     <form id="edit-student" class="act-report-filters act-edit-student"><label>Lớp<select name="className">
     ${user.isAdmin ? '<option value="">Chưa xếp lớp</option>' : ''}${classOptions(student.className)}</select></label>
     <button class="act-btn">Lưu thay đổi</button></form>
-    ${progressMarkup(progress)}${historyMarkup()}`, student.username);
+    ${activityMarkup(activity,table)}${progressMarkup(progress)}${historyMarkup()}`, student.username);
   attachHistory(attempts);
   action('back-students',()=>studentList(token,state));
+  submit('report-period',()=>studentDetail(token,id,state,'',Number(byId('report-period').elements.days.value)));
   submit('edit-student',async ()=>{
     const form = byId('edit-student').elements;
     const className = form.className.value || null;
     if (className===student.className) return error('Chưa có thay đổi về lớp.');
     await api('students/'+id,{className});
-    await studentDetail(token,id,state,'Đã cập nhật lớp.');
+    await studentDetail(token,id,state,'Đã cập nhật lớp.',days);
   });
 }
 
 function classroomHome() {
   const canHost = ['teacher','guest'].includes(user?.role);
   const demo = user?.role === 'guest';
-  view('Phòng học', `${canHost ? `<h3>${demo ? 'Tạo lượt chơi thử' : 'Tạo lượt chơi'}</h3>${demo ? '<p>Mở mã QR bằng điện thoại hoặc cửa sổ ẩn danh để thử giao diện người chơi.</p>' : ''}<form id="create-room" class="act-form"><label>Khối lớp<select name="grade"><option value="8">Địa lí 8</option><option value="9" ${options.grade === 9 ? 'selected' : ''}>Địa lí 9</option></select></label>
-    <label>Hình thức<select name="teamMode"><option value="false">Cá nhân</option><option value="true">Theo đội</option></select></label><button class="act-btn">${demo ? 'Tạo phòng thử' : 'Tạo phòng'}</button></form>` : ''}
+  view('Phòng học', `${canHost ? `<h3>${demo ? 'Tạo lượt chơi thử' : 'Ôn tập theo bài'}</h3>${demo ? '<p>Mở mã QR bằng điện thoại hoặc cửa sổ ẩn danh để thử giao diện người chơi.</p>' : ''}<form id="create-room" class="act-form"><label>Khối lớp<select name="grade"><option value="8">Địa lí 8</option><option value="9" ${options.grade === 9 ? 'selected' : ''}>Địa lí 9</option></select></label>
+    <label>Bài học<select name="lessonId" aria-describedby="room-lesson-status" required disabled></select></label>
+    <p id="room-lesson-status" class="act-progress-caption" aria-live="polite"></p>
+    <label>Hình thức<select name="teamMode"><option value="false">Cá nhân</option><option value="true">Theo đội</option></select></label><button class="act-btn" disabled>${demo ? 'Tạo phòng thử' : 'Tạo phòng'}</button></form>` : ''}
     <h3>Tham gia lượt chơi</h3><p>Quét mã QR trên màn hình giáo viên hoặc nhập mã phòng bên dưới.</p><form id="find-room" class="act-form"><label>Mã phòng<input name="code" maxlength="16" required autocomplete="off"></label><button class="act-btn">Tìm phòng</button></form>
     ${!user ? `<div class="act-actions">${button('teacher-login','Đăng nhập giáo viên',true)}${button('guest-login','Dùng thử với tư cách khách',true)}</div>` : ''}`);
   if (!user) {
     action('teacher-login', () => { returnTo = ['classroom',options]; return openActivity('account',options); });
     action('guest-login', async () => { await signInGuest(); await openActivity('classroom',options); });
   }
-  if (canHost) submit('create-room', async () => {
-    const data = new FormData(byId('create-room')), token = revision;
-    const result = await api('rooms',{grade:Number(data.get('grade')),teamMode:data.get('teamMode') === 'true'});
-    if (current(token)) await enterRoom(result.code);
-  });
+  if (canHost) {
+    const form = byId('create-room');
+    const {grade,lessonId} = form.elements;
+    const start = form.querySelector('button');
+    const status = byId('room-lesson-status');
+    let request = 0;
+    const refreshSelection = () => {
+      const count = Number(lessonId.selectedOptions[0]?.dataset.count) || 0;
+      start.disabled = !count;
+      status.textContent = count ? Math.min(count,10)+' câu hỏi từ bài đã chọn.' : 'Chọn bài để tạo phòng.';
+    };
+    async function loadLessons(selected='') {
+      const token = revision, version = ++request;
+      lessonId.disabled = start.disabled = true;
+      lessonId.replaceChildren(new Option('Đang tải bài học…',''));
+      status.innerHTML = loadingMarkup('Đang tải bài học…');
+      try {
+        const {lessons} = await api('catalog?grade='+enc(grade.value));
+        if (!current(token) || version!==request) return;
+        lessonId.replaceChildren(new Option('Chọn bài học',''),...lessons.map(lesson=>{
+          const option = new Option(lesson.roomTitle+(lesson.roomCount ? '' : ' · Chưa có câu hỏi'),lesson.id);
+          option.disabled = !lesson.roomCount;
+          option.dataset.count = lesson.roomCount;
+          return option;
+        }));
+        if (lessons.some(lesson=>lesson.id===selected && lesson.roomCount)) lessonId.value = selected;
+        lessonId.disabled = false;
+        refreshSelection();
+      } catch (e) {
+        if (current(token) && version===request) {
+          lessonId.replaceChildren(new Option('Chưa tải được bài học',''));
+          status.textContent = 'Chưa tải được danh sách bài. Hãy tải lại trang hoặc chọn lại khối.';
+        }
+      }
+    }
+    grade.onchange = () => loadLessons();
+    lessonId.onchange = refreshSelection;
+    loadLessons(options.lessonId);
+    submit('create-room', async () => {
+      const data = new FormData(form), token = revision;
+      const result = await api('rooms',{grade:Number(data.get('grade')),lessonId:data.get('lessonId'),teamMode:data.get('teamMode') === 'true'});
+      if (current(token)) await enterRoom(result.code);
+    });
+  }
   submit('find-room', () => enterRoom(new FormData(byId('find-room')).get('code').trim().toUpperCase()));
 }
 
@@ -431,7 +477,7 @@ async function enterRoom(code) {
     return watchRoom(room);
   }
   view('Tham gia phòng ' + code, `<form id="join-room" class="act-form"><label>Tên hiển thị<input name="name" required maxlength="40" value="${esc(user?.name)}"></label>
-    ${room.teamMode ? '<label>Tên đội<input name="team" required maxlength="32" placeholder="Nhập cùng tên với đồng đội"></label>' : ''}<button class="act-btn">Vào phòng</button></form>`);
+    ${room.teamMode ? '<label>Tên đội<input name="team" required maxlength="32" placeholder="Nhập cùng tên với đồng đội"></label>' : ''}<button class="act-btn">Vào phòng</button></form>`,room.lessonTitle);
   submit('join-room', async () => {
     await api(roomPath(code,'/join'), Object.fromEntries(new FormData(byId('join-room'))));
     visited.add(code);
@@ -497,7 +543,8 @@ function renderRoom(room) {
     </div>` : ''}
     ${playing && q ? `<div class="act-room-timing"><span>Câu ${room.index+1} / ${room.count}${host ? ' · '+esc(q.level) : ''}</span><span id="room-seconds" role="timer" aria-label="Thời gian còn lại"></span><progress id="room-progress" aria-label="Thời gian còn lại" max="${room.durationMs}"></progress></div>${host ? `<fieldset class="act-projection" disabled>${questionMarkup(q,undefined,true)}</fieldset>` : room.answered ? `<p role="status">Đã ghi nhận câu trả lời · <strong>+${formatScore(room.points)} điểm</strong></p>` : roomAnswerForm(q)}` : ''}
     ${host && state !== 'ended' ? button('room-next',lobby ? 'Bắt đầu lượt chơi' : room.index+1 === room.count ? 'Kết thúc sớm' : 'Chuyển câu sớm') : ''}
-    ${state === 'ended' ? roomResults(players || [],teamMode) : host || lobby ? `<h3>${lobby ? 'Người chơi' : 'Bảng điểm'}</h3><div id="scoreboard">${board}</div>` : ''}${finalStats}`, (teamMode ? 'Theo đội' : 'Cá nhân') + ' · ' + code);
+    ${state === 'ended' ? roomResults(players || [],teamMode) : host || lobby ? `<h3>${lobby ? 'Người chơi' : 'Bảng điểm'}</h3><div id="scoreboard">${board}</div>` : ''}${finalStats}`,
+    [room.lessonTitle,teamMode ? 'Theo đội' : 'Cá nhân',code].filter(Boolean).join(' · '));
   const token = revision;
   if (byId('room-next')) action('room-next',async () => {
     await api(roomPath(code,'/next'),{index:room.index});

@@ -18,7 +18,7 @@ function link(text,href) {
   return node;
 }
 
-function showMindmap(lesson,grade) {
+function showMindmap(lesson,grade,canHost) {
   const diagram = element('section',null,'chapter-mindmap');
   diagram.setAttribute('aria-labelledby','lesson-title');
   const graph = element('div',null,'chapter-graph');
@@ -73,6 +73,7 @@ function showMindmap(lesson,grade) {
   if (lesson.practiceCount) {
     nav.append(link('Luyện tập bài này','/luyen-tap?grade='+grade+'&lesson='+encodeURIComponent(lesson.id)));
   } else nav.append(element('small','Chưa có câu luyện tập cho mục này trong bộ câu hỏi gốc.'));
+  if (canHost && lesson.roomCount) nav.append(link('Tổ chức trò chơi bài này','/phong-hoc?grade='+grade+'&lesson='+encodeURIComponent(lesson.id)));
   if (lesson.id==='g9_dichvu') nav.append(link('Xem bản đồ giao thông','/ban-do?lop=giao-thong'));
   return [diagram,nav];
 }
@@ -165,7 +166,7 @@ export async function showChapters(target,url) {
         } else row.button.removeAttribute('aria-current');
       }
       observer?.disconnect();
-      article.replaceChildren(...showMindmap(lesson,grade));
+      article.replaceChildren(...showMindmap(lesson,grade,data.canHost));
       watchMedia(article);
       observer = observeMindmap(article.querySelector('.chapter-graph'));
       if (moveFocus) {

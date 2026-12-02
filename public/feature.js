@@ -30,7 +30,6 @@ async function learningPage() {
     const {user} = await response.json();
     const grades = user ? [8,9] : [];
     progress.hidden = grades.length === 0;
-    document.querySelector('#study-students').hidden = user?.role !== 'teacher';
     studyRole.textContent = user?.isAdmin ? 'Quản trị viên' : {teacher:'Giáo viên',guest:'Phiên khách'}[user?.role] || '';
     grid.replaceChildren(...grades.map(gradeCard));
     if (!grades.length) {
@@ -78,7 +77,7 @@ if (page?.mode === 'chapters') {
 } else if (page?.mode) {
   workspaceLoading.hidden = true;
   const mode = page.mode;
-  document.querySelector('#workspace-parent').hidden = !['practice','exam','progress','students'].includes(mode);
+  document.querySelector('#workspace-parent').hidden = !['practice','exam','progress'].includes(mode);
   const room = url.searchParams.get('room');
   openActivity(mode,{
     grade:url.searchParams.get('grade'),

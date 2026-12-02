@@ -13,7 +13,7 @@ npm start
 
 Mở http://127.0.0.1:3000. Dùng `npm run dev` để máy chủ tự khởi động lại khi sửa mã. Chạy `npm test` để kiểm tra các luồng nghiệp vụ với cơ sở dữ liệu thử riêng.
 
-Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã đăng ký giáo viên trong `.storage/teacher-key.txt`. Có thể sao chép `.env.example` thành `.env` và đặt `TEACHER_KEY` riêng. Giáo viên dùng mã này **một lần khi đăng ký**. Học sinh chọn trực tiếp lớp từ 8/1 đến 8/8 hoặc 9/1 đến 9/8. Mỗi lượt chơi có một **mã phòng sáu chữ số**.
+Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã đăng ký giáo viên trong `.storage/teacher-key.txt`. Có thể sao chép `.env.example` thành `.env` và đặt `TEACHER_KEY` riêng. Giáo viên dùng mã này **một lần khi đăng ký**. Học sinh chọn trực tiếp lớp từ 8/1 đến 8/7 hoặc 9/1 đến 9/8. Mỗi lượt chơi có một **mã phòng sáu chữ số**.
 
 Để cấp quyền quản trị, đặt biến môi trường `ADMIN_LOGINS` thành tên đăng nhập của các tài khoản giáo viên đã đăng ký, phân cách bằng dấu chấm phẩy nếu có nhiều tên. Khi thay đổi trên Vercel, triển khai lại để cấu hình có hiệu lực.
 
@@ -25,14 +25,16 @@ Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã 
 | --- | --- | --- |
 | Khách | Rê chuột, chạm hoặc dùng bàn phím chọn vùng. | Xem ảnh SGK và tóm tắt từng vùng trong cửa sổ thông tin. |
 | Học sinh | Đăng ký bằng tên đăng nhập, mật khẩu, họ tên hiển thị và lớp. | Mở Danh sách bài học, luyện tập và thi thử cả hai khối. Sổ học tập hiển thị tiến độ theo khối và điểm từng lượt đã nộp. |
-| Giáo viên | Mở Quản lý lớp và học sinh từ Góc học tập. | Xem danh sách, tiến độ và điểm ở cả 16 lớp. Tìm theo họ tên hoặc tên đăng nhập và chuyển học sinh giữa các lớp. |
-| Quản trị viên | Đăng nhập rồi mở Quản lý lớp và học sinh. | Quản lý cả 16 lớp, xem danh sách giáo viên và xếp lớp cho học sinh cũ trong mục Chưa xếp lớp. |
+| Giáo viên | Mở Quản lý lớp trên thanh điều hướng. | Xem danh sách, tiến độ và điểm ở cả 15 lớp. Tìm theo họ tên hoặc tên đăng nhập và chuyển học sinh giữa các lớp. |
+| Quản trị viên | Mở Quản lý lớp trên thanh điều hướng. | Quản lý cả 15 lớp, xem danh sách giáo viên và xếp lớp cho học sinh trong mục Chưa xếp lớp. |
 | Khách | Chọn Dùng thử với tư cách khách ở Tài khoản, Góc học tập hoặc Phòng học. | Dùng học liệu hai khối, thi thử, xem Sổ học tập của phiên và tổ chức phòng chơi thử. Phiên kéo dài 24 giờ. |
 | Học sinh thi thử | Chọn khối, mở Thi thử, trả lời và xem lại trước khi nộp. | Làm đề 45 phút. Điểm được lưu vào sổ học tập. Khi đang mở đề, giao diện tự nộp lúc hết giờ. |
 | Học sinh ôn lại | Mở Sổ học tập sau một số lượt học. | Xem lịch sử và mở lại bài có tỉ lệ sai cao nhất trong các lượt đã nộp. |
-| Giáo viên | Tạo lượt chơi theo đội hoặc cá nhân, chiếu QR rồi bắt đầu. Học sinh quét mã hoặc nhập mã phòng, đặt tên và trả lời trên thiết bị riêng. | Màn hình giáo viên chiếu đề. Màn hình học sinh hiển thị các ô đáp án. Mười câu tự chuyển theo thời gian, có đủ mức biết, hiểu và vận dụng. Cuối lượt có bảng điểm và thống kê theo câu. |
+| Giáo viên | Chọn khối và bài học, tạo lượt chơi theo đội hoặc cá nhân rồi chiếu QR. Học sinh quét mã hoặc nhập mã phòng, đặt tên và trả lời trên thiết bị riêng. | Máy chủ lấy tối đa mười câu phù hợp từ bài đã chọn. Màn hình giáo viên chiếu đề. Màn hình học sinh hiển thị các ô đáp án. Các câu tự chuyển khi hết giờ. Cuối lượt có bảng điểm và thống kê theo câu. |
 
-Tài khoản học sinh đã tạo trước khi chuyển sang danh sách 16 lớp giữ nguyên tên đăng nhập, mật khẩu, bài đã nộp và điểm số. Học sinh mở Tài khoản để chọn lớp hoặc được quản trị viên xếp lớp.
+Học sinh từng thuộc lớp 8/8 xuất hiện ở mục Chưa xếp lớp của quản trị viên và giữ bài đã nộp cùng điểm số. Các em có thể mở Tài khoản để chọn lớp hiện tại hoặc nhờ quản trị viên xếp lớp.
+
+Quản lý lớp có báo cáo 7, 30 hoặc 90 ngày cho từng lớp và từng học sinh. Lượt mở trang được ghi từ lúc tính năng hoạt động khi học sinh đăng nhập. Báo cáo tính luyện tập và thi thử đã nộp theo ngày giờ Việt Nam. Thống kê lớp dựa trên danh sách học sinh hiện tại.
 
 ## Thiết kế giao diện và nội dung
 
