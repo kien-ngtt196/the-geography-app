@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from 'node:crypto';
 import { one, run, teacherKey } from './storage.js';
 import { fail, gradeAttempt, isRoomQuestion, lessons, safeQuestion, selectQuestions } from './learning.js';
-import { roomAction, roomQR } from './rooms.js';
+import { cleanAbandonedRooms, roomAction, roomQR } from './rooms.js';
 import { pages } from './public/routes.js';
 import { chapters } from './content/chapters.js';
 import { textbookLessons, textbookLessonTitle } from './content/lesson-index.js';
@@ -49,10 +49,11 @@ function clientAddress(req) {
   }
   return req.socket?.remoteAddress || 'unknown';
 }
-let lastCleanup = Date.now();
+let lastCleanup = 0;
 export async function cleanExpired() {
   const now = Date.now();
   for (const [key,entry] of limits) if (entry.until < now) limits.delete(key);
+  await cleanAbandonedRooms(now);
   await run('DELETE FROM sessions WHERE expires<?',now);
   await run('DELETE FROM attempts WHERE user_id IS NULL AND date<?',new Date(now-month).toISOString());
   const cutoff = now-60000;
@@ -159,7 +160,8 @@ async function handle(req,res) {
   const secret = req.headers.cookie?.match(/(?:^|;\s*)atlas=([a-f0-9]{64})(?:;|$)/)?.[1];
   if (process.env.VERCEL === '1' && Date.now() - lastCleanup > 600000) {
     lastCleanup = Date.now();
-    await cleanExpired();
+    try { await cleanExpired(); }
+    catch (error) { lastCleanup = 0; throw error; }
   }
   if (method==='GET' && path==='/api/health') {
     await one('SELECT 1');

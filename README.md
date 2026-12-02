@@ -79,6 +79,8 @@ SQLite phù hợp với một máy chủ thử nghiệm cho trường vì có gi
 
 Trong phòng chờ của giáo viên, mã QR nằm cạnh mã phòng. Học sinh quét mã để mở thẳng màn hình nhập tên tham gia. Mã phòng vẫn có thể nhập bằng tay.
 
+Phòng đang chờ hoặc đang chơi hết hạn sau 30 phút không có chủ phòng hay người chơi kết nối. Hệ thống tự dọn phòng hết hạn và dữ liệu trả lời của lượt bỏ dở. Phòng đã kết thúc vẫn giữ kết quả.
+
 Thời gian cơ bản theo ba mức biết, hiểu, vận dụng lần lượt là 15, 25 và 35 giây. Câu trả lời ngắn thêm 5 giây, câu đúng sai thêm 10 giây. Câu có bảng, ngữ cảnh hoặc ảnh thêm 10 giây để đọc. Câu đúng ghi từ 500 đến 1.000 điểm tùy tốc độ. Câu sai hoặc bỏ qua ghi 0 điểm.
 
 Để chơi qua Wi-Fi lớp học, cấu hình `HOST=0.0.0.0` và `PUBLIC_ORIGIN=http://<IP-máy-giáo-viên>:3000` trong `.env`, khởi động lại rồi mở chính địa chỉ mạng LAN đó trên máy chiếu. Điện thoại cần truy cập được cùng địa chỉ. Địa chỉ 127.0.0.1 trên điện thoại chỉ về bản thân điện thoại.

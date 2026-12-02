@@ -1,8 +1,30 @@
 import { randomInt } from 'node:crypto';
 import QRCode from 'qrcode';
-import { one, all, run } from './storage.js';
+import { one, all, run, deleteAbandonedRooms } from './storage.js';
 import { fail, fraction, lessons, selectQuestions, safeQuestion } from './learning.js';
 import { textbookLessonTitle } from './content/lesson-index.js';
+
+const roomIdleTime = 30 * 60000;
+const heartbeatInterval = 60000;
+const unavailable = 'Mã phòng không hợp lệ hoặc phòng đã hết hạn.';
+
+export const cleanAbandonedRooms = now => deleteAbandonedRooms(now - roomIdleTime);
+
+async function findRoom(code,now) {
+  const room = await one(`SELECT rooms.*
+    FROM rooms JOIN users ON users.id=rooms.teacher WHERE rooms.code=?
+    AND (users.guest_until IS NULL OR users.guest_until>?)
+    AND (rooms.state='ended' OR COALESCE(rooms.last_active,rooms.question_started,rooms.created)>?)`,code,now,now-roomIdleTime);
+  if (!room) fail(404,unavailable);
+  return room;
+}
+
+async function touchRoom(room,now) {
+  if (room.state === 'ended' || Number(room.last_active) > now-heartbeatInterval) return;
+  await run(`UPDATE rooms SET last_active=? WHERE code=? AND state IN ('lobby','playing')
+    AND COALESCE(last_active,question_started,created)>? AND (last_active IS NULL OR last_active<=?)`,
+  now,room.code,now-roomIdleTime,now-heartbeatInterval);
+}
 
 function questionTime(question) {
   const base = {'biết':15, 'hiểu':25, 'vận dụng':35}[question.level] ?? 25;
@@ -32,6 +54,7 @@ async function advanceExpired(room, questions, now) {
     state,index,state === 'playing' ? nextStart : null,room.code,room.idx,room.question_started,room.question_started);
     if (changed) return {...room,state,idx:index,question_started:state === 'playing' ? nextStart : null};
     room = await one('SELECT * FROM rooms WHERE code=?',room.code);
+    if (!room) fail(404,unavailable);
   }
   return room;
 }
@@ -57,13 +80,15 @@ export async function roomAction({ path, method, body, user, session }) {
   const match = path.match(/^\/api\/rooms\/(\d{6})(?:\/(join|next|answer))?$/);
   if (!match) fail(404,'Không tìm thấy phòng.');
   const [,code,action] = match;
-  let room = await one('SELECT rooms.*,users.guest_until host_until FROM rooms JOIN users ON users.id=rooms.teacher WHERE rooms.code=?',code);
-  if (!room || (room.host_until && Number(room.host_until) <= Date.now())) fail(404,'Mã phòng không hợp lệ hoặc phòng đã hết hạn.');
+  const now = Date.now();
+  let room = await findRoom(code,now);
   const questions = JSON.parse(room.questions);
   const host = user?.id === room.teacher;
   const player = await one('SELECT name,team FROM players WHERE code=? AND token=?',code,session);
-  const now = Date.now();
-  if (host || player) room = await advanceExpired(room,questions,now);
+  if (host || player) {
+    await touchRoom(room,now);
+    room = await advanceExpired(room,questions,now);
+  }
   if (method === 'GET' && !action) {
     const state = {code,state:room.state,index:room.idx,count:questions.length,lessonTitle:room.lesson_title,
       teamMode:!!room.team_mode,host,joined:!!player,answered:false,players:[],stats:[]};
@@ -103,6 +128,7 @@ export async function roomAction({ path, method, body, user, session }) {
       if (!await one("SELECT 1 FROM rooms WHERE code=? AND state='lobby'",code)) fail(409,'Phòng đã bắt đầu.');
       fail(409,'Tên này đã có người dùng trong phòng.');
     }
+    if (inserted) await touchRoom(room,now);
     return {ok:true};
   }
   if (action === 'next') {
@@ -137,6 +163,6 @@ export async function roomAction({ path, method, body, user, session }) {
 }
 
 export async function roomQR(code, origin) {
-  if (!await one('SELECT 1 FROM rooms JOIN users ON users.id=rooms.teacher WHERE rooms.code=? AND (users.guest_until IS NULL OR users.guest_until>?)',code,Date.now())) fail(404,'Không tìm thấy phòng.');
+  await findRoom(code,Date.now());
   return QRCode.toString(new URL('/phong-hoc?room='+code,origin).href,{type:'svg',margin:3,width:240});
 }

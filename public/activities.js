@@ -596,7 +596,14 @@ function watchRoom(room) {
       const updated = await api(roomPath(room.code));
       if (current(token) && id === pollId) watchRoom(updated);
     } catch (e) {
-      if (current(token) && id === pollId) { error(e.message); timer = setTimeout(poll,3000); }
+      if (!current(token) || id !== pollId) return;
+      if (e.status === 404) {
+        clearInterval(roomClock);
+        view('Phòng học', `<p role="status">${esc(e.message)}</p><a class="act-btn" href="/phong-hoc">Về Phòng học</a>`);
+        return;
+      }
+      error(e.message);
+      timer = setTimeout(poll,3000);
     }
   };
   timer = setTimeout(poll,room.state === 'playing' ? Math.max(200,Math.min(room.remainingMs,1000)) : 1400);

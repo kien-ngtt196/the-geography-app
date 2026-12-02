@@ -35,7 +35,7 @@ const schema = `
   CREATE TABLE IF NOT EXISTS rooms(
     code TEXT PRIMARY KEY, teacher INTEGER NOT NULL REFERENCES users(id), team_mode INTEGER NOT NULL,
     state TEXT NOT NULL, idx INTEGER NOT NULL, questions TEXT NOT NULL, created BIGINT NOT NULL,
-    grade INTEGER CHECK(grade IN (8,9)), question_started BIGINT, lesson_title TEXT
+    grade INTEGER CHECK(grade IN (8,9)), question_started BIGINT, lesson_title TEXT, last_active BIGINT
   );
   CREATE TABLE IF NOT EXISTS players(
     code TEXT NOT NULL REFERENCES rooms(code), token TEXT NOT NULL, name TEXT NOT NULL, team TEXT NOT NULL,
@@ -46,7 +46,7 @@ const schema = `
     PRIMARY KEY(code,token,idx), FOREIGN KEY(code,token) REFERENCES players(code,token)
   );
 `;
-const addedColumns = [['rooms','question_started','BIGINT'], ['rooms','lesson_title','TEXT'],
+const addedColumns = [['rooms','question_started','BIGINT'], ['rooms','lesson_title','TEXT'], ['rooms','last_active','BIGINT'],
   ['attempts','submitted_at','TEXT'], ['responses','points','INTEGER'],
   ['users','guest_until','BIGINT'], ['users','site_admin','INTEGER NOT NULL DEFAULT 0'],
   ['users','school_class',schoolClassType], ['users','name_search','TEXT']];
@@ -102,6 +102,29 @@ async function query(sql, params) {
 export const one = async (sql, ...params) => db ? db.prepare(sql).get(...params) : (await query(sql,params)).rows[0];
 export const all = async (sql, ...params) => db ? db.prepare(sql).all(...params) : (await query(sql,params)).rows;
 export const run = async (sql, ...params) => db ? db.prepare(sql).run(...params).changes : (await query(sql,params)).rowCount;
+
+export async function deleteAbandonedRooms(cutoff) {
+  const stale = "state IN ('lobby','playing') AND COALESCE(last_active,question_started,created)<=?";
+  const codes = 'SELECT code FROM rooms WHERE '+stale;
+  if (!db) {
+    await run(`WITH abandoned AS (${codes} ORDER BY code FOR UPDATE),
+      remove_answers AS (DELETE FROM responses WHERE code IN (SELECT code FROM abandoned)),
+      remove_players AS (DELETE FROM players WHERE code IN (SELECT code FROM abandoned))
+      DELETE FROM rooms WHERE code IN (SELECT code FROM abandoned)`,cutoff);
+    return;
+  }
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(`DELETE FROM responses WHERE code IN (${codes})`).run(cutoff);
+    db.prepare(`DELETE FROM players WHERE code IN (${codes})`).run(cutoff);
+    db.prepare('DELETE FROM rooms WHERE '+stale).run(cutoff);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 export async function closeStorage() {
   if (db) db.close();
   else if (pool) await pool.end();

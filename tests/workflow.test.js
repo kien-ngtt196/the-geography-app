@@ -337,7 +337,7 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   assert.equal((await guest(room)).joined,true);
   await guest(room+'/next',{},403);
   await teacher(room+'/next',{});
-  const {run} = await import('../storage.js');
+  const {one,run} = await import('../storage.js');
   const levels=new Set();
   let total = 0;
   for(let i=0;i<10;i++){
@@ -380,6 +380,35 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   assert.deepEqual(final.stats[0],{prompt:final.stats[0].prompt,right:2,wrong:0,skipped:1});
   assert.ok(final.stats.slice(1).every(s=>s.right===1 && s.wrong===0 && s.skipped===2));
   assert.equal((await stranger(room)).players.length,0);
+  await t.test('Dọn phòng bỏ dở, giữ phòng còn hoạt động và phòng đã hoàn thành', async () => {
+    const old = Date.now()-31*60000;
+    const create = async () => (await teacher('rooms',{grade:8,lessonId:'g8_l1'})).code;
+    const [waiting,abandoned,active] = await Promise.all([create(),create(),create()]);
+    const playing = 'rooms/'+abandoned;
+    await guest(playing+'/join',{name:'Người chơi kiểm tra dọn phòng'});
+    await teacher(playing+'/next',{index:-1});
+    const {question} = await guest(playing);
+    await guest(playing+'/answer',{questionId:question.id,answer:''});
+    assert.ok(await one('SELECT 1 FROM responses WHERE code=?',abandoned));
+    await run('UPDATE rooms SET created=?,question_started=?,last_active=? WHERE code=?',old,old,old,abandoned);
+    await run('UPDATE rooms SET created=? WHERE code IN (?,?,?)',old,waiting,active,code);
+    await run('UPDATE rooms SET last_active=? WHERE code=?',old,code);
+    // A host in the room renews the heartbeat before the idle deadline.
+    await run('UPDATE rooms SET last_active=? WHERE code=?',Date.now()-120000,active);
+    await teacher('rooms/'+active);
+    assert.ok(Number((await one('SELECT last_active FROM rooms WHERE code=?',active)).last_active)>Date.now()-60000);
+    await stranger('rooms/'+waiting,undefined,404);
+    await stranger('qr?code='+waiting,undefined,404);
+    await teacher(playing,undefined,404);
+    const {cleanExpired} = await import('../app.js');
+    await cleanExpired();
+    await cleanExpired();
+    for (const table of ['rooms','players','responses']) {
+      assert.equal(await one('SELECT 1 FROM '+table+' WHERE code IN (?,?)',waiting,abandoned),undefined);
+    }
+    assert.equal((await teacher('rooms/'+active)).state,'lobby');
+    assert.deepEqual((await teacher(room)).stats,final.stats);
+  });
   await t.test('Khách dùng thử cả hai khối, tạo phòng riêng và chỉ xem dữ liệu của phiên', async () => {
     const demo = browser(), other = browser();
     const {user:demoUser} = await demo('guest-login',{});
