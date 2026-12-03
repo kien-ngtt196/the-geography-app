@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { scryptSync } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { lessons, fraction, selectQuestions, safeQuestion, gradeAttempt } from '../learning.js';
+import { examPlans } from '../content/exam-plans.js';
 import { placeMedia } from '../public/map-place-media.js';
 
 test('Đề giữa kì I lớp 9 khớp thứ tự, phạm vi và điểm phần khách quan', () => {
@@ -46,6 +47,37 @@ test('Câu trả lời ngắn công bố đơn vị và chấm phần số', () 
   const percent = midterm.find(question=>question.id==='hk1_9_III_2');
   assert.equal(safeQuestion(percent).numberFields[0].unit,'%');
   assert.equal(fraction(percent,'19,0'),1);
+});
+
+test('Đề theo phụ lục đủ ba dạng và chỉ lấy câu từ các bài trước mốc kiểm tra', () => {
+  const sections = ['choice','boolean','short'];
+  const coveredLessons = {
+    8:[[1,2,3,4,5],[1,2,3,4,5,6,7,8],[9,10],[9,10,11,12,14]],
+    9:[[1,2,3,4,5,6],[1,2,3,4,5,6,7,8,9,10,11,12],[13,14,15,16,17],[13,14,15,16,17,18,19,20,21]]
+  };
+  for (const grade of [8,9]) {
+    const sourceQuestions = new Map(lessons(grade).flatMap(lesson=>lesson.questions).map(q=>[q.id,q]));
+    const plans = examPlans(grade).slice(0,4);
+    assert.deepEqual(plans.map(exam=>exam.week),[9,18,26,35]);
+    for (const [index,plan] of plans.entries()) {
+      const allowed=coveredLessons[grade][index].map(number=>'g'+grade+'_l'+number);
+      assert.deepEqual(plan.groups.flatMap(group=>group.lessonIds),allowed);
+      for (let pass=0;pass<4;pass++) {
+        const questions = selectQuestions(grade,null,'exam',false,plan.id);
+        assert.deepEqual(questions.map(q=>q.type),[...Array(8).fill('choice'),'boolean','boolean','short','short']);
+        assert.equal(new Set(questions.map(q=>q.id)).size,12);
+        for (const q of questions) {
+          assert.ok(allowed.includes(q.lessonId),q.id);
+          const {lessonId,...original} = q;
+          assert.deepEqual(original,sourceQuestions.get(q.id));
+          if (grade===8 && index===2 && q.lessonId==='g8_l10') assert.match(q.id,/^g8_l10_(mcq_[1-5]|tf_[12])$/);
+        }
+        for (const group of plan.groups) assert.deepEqual(
+          sections.map(type=>questions.filter(q=>q.type===type && group.lessonIds.includes(q.lessonId)).length),group.counts);
+      }
+    }
+  }
+  assert.throws(()=>selectQuestions(9,null,'exam',false,'khong-co-de'),{status:400});
 });
 
 test('Ngân hàng giữ nguồn, dạng câu và tư liệu gốc', () => {
@@ -217,6 +249,7 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   await student('attempts',{grade:8,mode:'exam',examPaper:'midterm1'},400);
   const test=await student('attempts',{grade:9,mode:'exam'});
   assert.equal(test.questions.length,12);
+  assert.equal(test.label,'Giữa học kì I');
   const pool=new Map(lessons(9).flatMap(l=>l.questions).map(q=>[q.id,q.answer]));
   const answers=Object.fromEntries(test.questions.map(q=>[q.id,pool.get(q.id)]));
   const marked=await student('attempts/'+test.id+'/submit',{answers});
@@ -422,13 +455,15 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     for (const grade of [8,9]) {
       assert.ok((await demo('catalog?grade='+grade)).lessons.length);
       assert.ok((await demo('chapters?grade='+grade)).chapters.length);
-      const assessment = await demo('attempts',{grade,mode:'exam'});
+      const assessment = await demo('attempts',{grade,mode:'exam',examPaper:'hk2-final'});
       assert.equal(assessment.questions.length,12);
+      assert.equal(assessment.label,'Cuối học kì II');
       await other('attempts/'+assessment.id+'/submit',{answers:{}},404);
       await demo('attempts/'+assessment.id+'/submit',{answers:{}});
     }
     const demoProgress = await demo('progress');
     assert.deepEqual(new Set(demoProgress.attempts.map(a=>a.grade)),new Set([8,9]));
+    assert.ok(demoProgress.attempts.every(a=>a.lesson==='Cuối học kì II'));
     assert.deepEqual((await other('progress')).attempts,[]);
     const demoRoom = 'rooms/'+(await demo('rooms',{grade:8,lessonId:'g8_l1',teamMode:true})).code;
     assert.equal((await demo(demoRoom)).host,true);

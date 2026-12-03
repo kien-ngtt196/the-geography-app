@@ -26,10 +26,15 @@ const index = {
   ]
 };
 
+export function textbookLessonId(grade,number) {
+  if (grade===9 && number===10) return 'g9_dichvu';
+  return 'g'+grade+'_l'+(grade===9 && number>10 ? number-1 : number);
+}
+
 export function textbookLessons(grade,chapterIndex) {
   return (index[grade][chapterIndex] || []).map(([number,name,page,branches])=>({
     number,name,page,branches,
-    id:grade===9 && number===10 ? 'g9_dichvu' : `g${grade}_l${grade===9 && number>10 ? number-1 : number}`
+    id:textbookLessonId(grade,number)
   }));
 }
 

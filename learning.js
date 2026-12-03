@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { randomInt } from 'node:crypto';
+import { examPlans } from './content/exam-plans.js';
 
 const books = new Map();
 export function lessons(grade) {
@@ -18,15 +19,39 @@ export function shuffle(list) {
 }
 export function safeQuestion({ answer, acceptedAnswers, explanation, ...question }) { return question; }
 export const isRoomQuestion = question => !question.reviewOnly && (question.type !== 'choice' || question.options?.length === 4);
-export function selectQuestions(grade, lessonId, mode, guest, examPaper = 'general') {
+function questionPool(lessons) {
+  return lessons.flatMap(lesson=>lesson.questions.map(question=>({...question,lessonId:lesson.id})));
+}
+
+function examQuestions(catalog,grade,paper) {
+  const plan = examPlans(grade).find(exam=>exam.id===paper);
+  if (!plan && paper!=='general') fail(400,'Hãy chọn đề thi thử phù hợp với khối.');
+  if (plan?.id==='midterm1') return JSON.parse(readFileSync(new URL('./content/grade9-midterm1.json', import.meta.url)));
+  const groups = plan?.groups || [{lessonIds:catalog.map(lesson=>lesson.id),counts:[8,2,2]}];
+  const groupPools = groups.map(({lessonIds,questionIds,counts})=>({
+    counts,
+    questions:questionPool(catalog.filter(lesson=>lessonIds.includes(lesson.id)))
+      .filter(q=>!q.reviewOnly && (!questionIds || questionIds.includes(q.id)))
+  }));
+  return ['choice','boolean','short'].flatMap((type,index)=>{
+    const section = groupPools.flatMap(({questions,counts})=>{
+      const candidates = shuffle(questions.filter(q=>q.type===type && (type!=='boolean' || q.answer.length===4)));
+      const count = counts[index];
+      if (candidates.length < count) fail(409,'Ngân hàng chưa đủ câu hỏi cho phạm vi của đề này.');
+      // Prefer a question from each available lesson before filling the remaining slots.
+      const first = new Set(new Map(candidates.map(q=>[q.lessonId,q])).values());
+      return [...first,...candidates.filter(q=>!first.has(q))].slice(0,count);
+    });
+    return shuffle(section);
+  });
+}
+
+export function selectQuestions(grade, lessonId, mode, guest, examPaper = 'hk1-midterm') {
   const catalog = lessons(grade);
-  if (mode === 'exam' && examPaper !== 'general') {
-    if (grade !== 9 || examPaper !== 'midterm1') fail(400, 'Đề giữa kì I trong tài liệu chỉ dành cho lớp 9.');
-    return JSON.parse(readFileSync(new URL('./content/grade9-midterm1.json', import.meta.url)));
-  }
+  if (mode === 'exam') return examQuestions(catalog,grade,examPaper);
   const lesson = lessonId ? catalog.find(item => item.id === lessonId) : null;
   if (lessonId && !lesson) fail(404, 'Không tìm thấy bài học.');
-  const pool = (lesson ? [lesson] : catalog).flatMap(l => l.questions.map(q => ({ ...q, lessonId: l.id })));
+  const pool = questionPool(lesson ? [lesson] : catalog);
   if (guest) {
     const first = catalog.flatMap(l => l.questions);
     return ['choice', 'boolean', 'short'].map(type => first.find(q => q.type === type && q.media) || first.find(q => q.type === type)).filter(Boolean);
@@ -35,14 +60,6 @@ export function selectQuestions(grade, lessonId, mode, guest, examPaper = 'gener
     const shuffled = shuffle(pool.filter(isRoomQuestion));
     const required = ['biết','hiểu','vận dụng'].flatMap(level => shuffled.filter(q => q.level === level).slice(0, 3));
     return shuffle(required.concat(shuffled.filter(q => !required.includes(q))).slice(0, 10));
-  }
-  if (mode === 'exam') {
-    return ['choice','boolean','short'].flatMap((type, i) => {
-      const candidates = pool.filter(q => !q.reviewOnly && q.type === type && (type !== 'boolean' || q.answer.length === 4));
-      const count = [8,2,2][i];
-      if (candidates.length < count) fail(409, 'Ngân hàng chưa đủ câu hỏi cho cấu trúc đề này.');
-      return shuffle(candidates).slice(0,count);
-    });
   }
   return shuffle(pool).slice(0, 10);
 }

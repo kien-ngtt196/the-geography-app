@@ -57,6 +57,10 @@
   background: #f1f4eb; border-radius: 10px; padding: 14px; white-space: pre-line;
 }
 #activity .act-note { margin: 10px 0 18px; }
+#activity #exam-scope { white-space: normal; }
+#activity #exam-scope p { margin: 0; }
+#activity #exam-scope ul { padding-inline-start: 1.3em; margin: 8px 0; }
+#activity #exam-scope li + li { margin-top: 4px; }
 #activity .act-option {
   grid-template-columns: 20px 1fr; align-items: center; gap: 9px; min-height: 44px;
   border: 1px solid #c7d1c6; border-radius: 10px; padding: 10px 12px; cursor: pointer;

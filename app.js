@@ -11,6 +11,7 @@ import { pages } from './public/routes.js';
 import { chapters } from './content/chapters.js';
 import { textbookLessons, textbookLessonTitle } from './content/lesson-index.js';
 import { lessonMindmaps } from './content/lesson-mindmaps.js';
+import { examPlans } from './content/exam-plans.js';
 import { isAdminLogin, learningProgress, recordStudentVisit, studentManagement } from './study-progress.js';
 import { classGrade } from './public/school-classes.js';
 
@@ -198,6 +199,8 @@ async function handle(req,res) {
     output={lessons:lessons(grade).map(({id,title,summary,questions})=>({
       id,title,summary,count:questions.length,roomCount:questions.filter(isRoomQuestion).length,
       roomTitle:textbookLessonTitle(grade,{id,title})
+    })),exams:examPlans(grade).map(({id,title,term,week,note,groups})=>({
+      id,title,term,week,note,groups:groups.map(({title,counts})=>({title,count:counts?.reduce((sum,count)=>sum+count,0)}))
     }))};
   } else if (method==='GET' && path==='/api/chapters') {
     mustLogin();
@@ -260,14 +263,15 @@ async function handle(req,res) {
     limit('attempt:'+session.token,120);
     const grade = Number(body.grade);
     const lessonId = user && body.mode==='practice' ? body.lessonId : null;
-    const questions = selectQuestions(grade,lessonId,body.mode,!user,body.examPaper);
+    const paper = body.examPaper ?? 'hk1-midterm';
+    const questions = selectQuestions(grade,lessonId,body.mode,!user,paper);
     if (!questions.length) fail(404,'Bài này chưa có câu hỏi.');
-    const label = body.mode==='exam' && body.examPaper==='midterm1' ? 'Giữa kì I · Phần trắc nghiệm' :
+    const label = body.mode==='exam' ? examPlans(grade).find(exam=>exam.id===paper)?.title || 'Ôn tập tổng hợp' :
       lessons(grade).find(l=>l.id===lessonId)?.title || (user?'Ôn tập tổng hợp':'Trải nghiệm');
     const id = randomUUID(), expiresAt = body.mode==='exam' ? Date.now()+45*60000 : null;
     await run(`INSERT INTO attempts(id,owner,user_id,grade,mode,lesson,questions,expires,date)
       VALUES(?,?,?,?,?,?,?,?,?)`,id,session.token,user?.id || null,grade,body.mode,label,JSON.stringify(questions),expiresAt,new Date().toISOString());
-    output={id,questions:questions.map(safeQuestion),expiresAt};
+    output={id,questions:questions.map(safeQuestion),expiresAt,label};
   } else if (method==='POST' && /^\/api\/attempts\/[\w-]+\/submit$/.test(path)) {
     const attempt=await one('SELECT * FROM attempts WHERE id=?',path.split('/')[3]);
     if (!attempt || (attempt.user_id ? attempt.user_id!==user?.id : attempt.owner!==session.token)) fail(404,'Không tìm thấy lượt học.');

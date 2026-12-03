@@ -143,11 +143,17 @@ async function logout() {
   accountPage();
 }
 const draftKey = () => [user?.id || 'guest', mode, options.grade, options.lessonId || ''].join('/');
+function examScope(exam) {
+  return `<p><strong>Phạm vi ôn tập · Kiểm tra tuần ${esc(exam.week)}</strong></p>
+    <ul>${exam.groups.map(group=>`<li>${esc(group.title)}${group.count ? ' · '+esc(group.count)+' câu' : ''}</li>`).join('')}</ul>
+    ${exam.note ? `<p>${esc(exam.note)}</p>` : ''}`;
+}
+
 async function startPage(token) {
   if (!user) return accountGate('Đăng nhập hoặc dùng thử với tư cách khách để mở học liệu.');
   attempt = drafts.get(draftKey());
   if (attempt) return questionPage();
-  const {lessons} = await api('catalog?grade=' + enc(options.grade));
+  const {lessons,exams} = await api('catalog?grade=' + enc(options.grade));
   if (!current(token)) return;
   const lesson = lessons.find(l => l.id === options.lessonId);
   const practice = mode === 'practice';
@@ -155,18 +161,20 @@ async function startPage(token) {
     return view(lesson.title, `<p>Bộ câu hỏi gốc chưa có câu cho bài này.</p><a class="act-btn" href="/luyen-tap?grade=${options.grade}">Chọn bài khác</a>`, 'Địa lí ' + options.grade);
   }
   const picker = practice && !lesson ? `<label>Chủ đề<select id="act-lesson"><option value="">Ôn tập tổng hợp</option>${lessons.filter(l => l.count > 0).map(l => `<option value="${esc(l.id)}">${esc(l.title)}</option>`).join('')}</select></label>` : '';
-  const examPicker = !practice && options.grade === 9 ? '<label>Chọn đề<select id="act-paper"><option value="midterm1">Giữa kì I · Theo đề mẫu của trường</option><option value="general">Ôn tập tổng hợp cả năm</option></select></label>' : '';
-  const midtermScope = 'Ôn phần trắc nghiệm về dân cư, lao động và nông nghiệp trong đề giữa kì I lớp 9 của Trường THCS Nguyễn Du. Đề gốc dành 3 điểm cho phần tự luận.';
-  const generalScope = 'Câu hỏi được chọn ngẫu nhiên từ các bài trong cả năm học của lớp ' + options.grade + '.';
+  const examPicker = !practice ? `<label>Đề thi thử<select id="act-paper">
+    ${['I','II'].map(term=>`<optgroup label="Học kì ${term}">${exams.filter(exam=>exam.term===term)
+      .map(exam=>`<option value="${esc(exam.id)}">${esc(exam.title)} · Tuần ${esc(exam.week)}</option>`).join('')}</optgroup>`).join('')}
+    </select></label>` : '';
   view(lesson?.title || (practice ? 'Luyện tập Địa lí' : 'Thi thử Địa lí'), `
     ${examPicker ? '<div class="act-form">'+examPicker+'</div>' : ''}
-    <p id="lesson-summary">${esc(lesson?.summary || (practice ? 'Ôn lại kiến thức bằng câu hỏi và đối chiếu đáp án sau khi nộp bài.' : examPicker ? midtermScope : generalScope))}</p>
+    ${practice ? `<p id="lesson-summary">${esc(lesson?.summary || 'Ôn lại kiến thức bằng câu hỏi và đối chiếu đáp án sau khi nộp bài.')}</p>` :
+      `<div id="exam-scope" class="act-note" aria-live="polite">${examScope(exams[0])}</div>`}
     ${practice ? '' : '<p>45 phút · 8 câu nhiều lựa chọn, 2 câu đúng sai (mỗi câu 4 ý) và 2 câu trả lời ngắn. Phần trắc nghiệm có 7 điểm, quy đổi sang thang 10 để lưu vào sổ học tập.</p>'}
     <div class="act-form">${picker}${button('begin', practice ? 'Bắt đầu luyện tập' : 'Bắt đầu thi thử')}</div>`, 'Địa lí ' + options.grade);
   const selector = byId('act-lesson');
   const paperSelector = byId('act-paper');
   if (paperSelector) paperSelector.onchange = () => {
-    byId('lesson-summary').textContent = paperSelector.value === 'midterm1' ? midtermScope : generalScope;
+    byId('exam-scope').innerHTML = examScope(exams.find(exam=>exam.id===paperSelector.value));
   };
   if (selector) selector.onchange = () => {
     byId('lesson-summary').textContent = lessons.find(l => l.id === selector.value)?.summary || 'Ôn lại kiến thức bằng câu hỏi và đối chiếu đáp án sau khi nộp bài.';
@@ -246,7 +254,7 @@ async function finishAttempt() {
       return `<details class="act-detail"><summary><span>Câu ${i+1}</span><strong>${status}</strong></summary>${q ? questionLead(q) : ''}<p>Bạn trả lời <b>${esc(display(session.answers[item.id]))}</b></p><p>Đáp án <b>${esc(display(item.answer))}</b></p>${item.explanation ? `<p>${esc(item.explanation)}</p>` : ''}${q?.source ? `<small>${esc(q.source)}</small>` : ''}</details>`;
     }).join('');
     const objective = result.objectiveScore === undefined ? '' : `<p>Phần trắc nghiệm đạt <b>${formatScore(result.objectiveScore)} / 7</b> điểm. Điểm quy đổi trong sổ học tập:</p>`;
-    view('Kết quả bài làm', `${objective}<div class="act-score">${formatScore(result.score)} <small>/ ${formatScore(result.total)}</small></div>${rows}<div class="act-actions">${button('continue',user ? 'Xem sổ học tập' : 'Tạo tài khoản')}</div>`, titles[mode] + ' · Lớp ' + options.grade);
+    view('Kết quả bài làm', `${objective}<div class="act-score">${formatScore(result.score)} <small>/ ${formatScore(result.total)}</small></div>${rows}<div class="act-actions">${button('continue',user ? 'Xem sổ học tập' : 'Tạo tài khoản')}</div>`, (mode==='exam' ? session.label : titles[mode]) + ' · Lớp ' + options.grade);
     action('continue', () => user ? location.assign('/so-hoc-tap') : accountPage(true));
   } catch (e) {
     if (e.status === 409 && session.expiresAt && Date.now() > session.expiresAt) {
@@ -265,7 +273,7 @@ function questionPage() {
   view(titles[mode], `<div class="act-meta"><b>Câu ${index+1} / ${questions.length}</b><span>${esc(q.level)}</span><time id="exam-timer"></time></div>
     <progress value="${index+1}" max="${questions.length}"></progress>
     <form class="act-form" id="question">${questionMarkup(q,answers[q.id])}
-    <div class="act-actions">${index ? button('previous','Câu trước',true) : ''}<button class="act-btn">${index === questions.length-1 ? 'Kiểm tra và nộp' : 'Câu tiếp'}</button></div></form>`, 'Địa lí ' + options.grade);
+    <div class="act-actions">${index ? button('previous','Câu trước',true) : ''}<button class="act-btn">${index === questions.length-1 ? 'Kiểm tra và nộp' : 'Câu tiếp'}</button></div></form>`, 'Địa lí ' + options.grade + (mode==='exam' ? ' · '+attempt.label : ''));
   const form = byId('question');
   form.oninput = () => { answers[q.id] = readAnswer(form,q); };
   if (index) action('previous', () => { attempt.index--; questionPage(); });

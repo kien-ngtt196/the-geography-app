@@ -28,13 +28,26 @@ Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã 
 | Giáo viên | Mở Quản lý lớp trên thanh điều hướng. | Xem danh sách, tiến độ và điểm ở cả 15 lớp. Tìm theo họ tên hoặc tên đăng nhập và chuyển học sinh giữa các lớp. |
 | Quản trị viên | Mở Quản lý lớp trên thanh điều hướng. | Quản lý cả 15 lớp, xem danh sách giáo viên và xếp lớp cho học sinh trong mục Chưa xếp lớp. |
 | Khách | Chọn Dùng thử với tư cách khách ở Tài khoản, Góc học tập hoặc Phòng học. | Dùng học liệu hai khối, thi thử, xem Sổ học tập của phiên và tổ chức phòng chơi thử. Phiên kéo dài 24 giờ. |
-| Học sinh thi thử | Chọn khối, mở Thi thử, trả lời và xem lại trước khi nộp. | Làm đề 45 phút. Điểm được lưu vào sổ học tập. Khi đang mở đề, giao diện tự nộp lúc hết giờ. |
+| Học sinh thi thử | Chọn khối và mốc giữa hoặc cuối học kì. Xem phạm vi, làm bài và kiểm tra trước khi nộp. | Làm đề 45 phút. Tên đề và điểm được lưu vào sổ học tập. Khi đang mở đề, giao diện tự nộp lúc hết giờ. |
 | Học sinh ôn lại | Mở Sổ học tập sau một số lượt học. | Xem lịch sử và mở lại bài có tỉ lệ sai cao nhất trong các lượt đã nộp. |
 | Giáo viên | Chọn khối và bài học, tạo lượt chơi theo đội hoặc cá nhân rồi chiếu QR. Học sinh quét mã hoặc nhập mã phòng, đặt tên và trả lời trên thiết bị riêng. | Máy chủ lấy tối đa mười câu phù hợp từ bài đã chọn. Màn hình giáo viên chiếu đề. Màn hình học sinh hiển thị các ô đáp án. Các câu tự chuyển khi hết giờ. Cuối lượt có bảng điểm và thống kê theo câu. |
 
 Học sinh từng thuộc lớp 8/8 xuất hiện ở mục Chưa xếp lớp của quản trị viên và giữ bài đã nộp cùng điểm số. Các em có thể mở Tài khoản để chọn lớp hiện tại hoặc nhờ quản trị viên xếp lớp.
 
 Quản lý lớp có báo cáo 7, 30 hoặc 90 ngày cho từng lớp và từng học sinh. Lượt mở trang được ghi từ lúc tính năng hoạt động khi học sinh đăng nhập. Báo cáo tính luyện tập và thi thử đã nộp theo ngày giờ Việt Nam. Thống kê lớp dựa trên danh sách học sinh hiện tại.
+
+### Phạm vi thi thử
+
+Các mốc theo Phụ lục III của Trường THCS Nguyễn Du, năm học 2026–2027. Đề cuối kì ôn trong học kì tương ứng và ưu tiên phần học sau giữa kì. Phân bổ 12 câu trắc nghiệm từ ngân hàng là cấu trúc luyện tập của Atlat Việt.
+
+| Mốc kiểm tra | Địa lí 8 | Địa lí 9 |
+| --- | --- | --- |
+| Giữa kì I · Tuần 9 | Bài 1–5 | Bài 1–6 |
+| Cuối kì I · Tuần 18 | Bài 1–8 | Bài 1–13. Ngân hàng chưa có câu riêng cho Bài 10 Dịch vụ. |
+| Giữa kì II · Tuần 26 | Bài 9 và phần mở đầu về đa dạng sinh vật của Bài 10 | Bài 14–18 |
+| Cuối kì II · Tuần 35 | Bài 9–12 và Chủ đề 2 về Biển Đông | Bài 14–21 và Chủ đề 2 về văn minh châu thổ |
+
+Lớp 9 có thêm đề mẫu giữa kì I, giữ nguyên phần trắc nghiệm từ tài liệu gốc. Bài 14 và Bài 19 của lớp 9 bắt đầu sau buổi kiểm tra ở tuần 18 và tuần 26 tương ứng.
 
 ## Thiết kế giao diện và nội dung
 
