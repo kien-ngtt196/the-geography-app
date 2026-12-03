@@ -4,7 +4,7 @@ import { resolve, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from 'node:crypto';
-import { one, run, teacherKey } from './storage.js';
+import { changePassword, hosted, one, run, teacherKey } from './storage.js';
 import { fail, gradeAttempt, isRoomQuestion, lessons, safeQuestion, selectQuestions } from './learning.js';
 import { cleanAbandonedRooms, roomAction, roomQR } from './rooms.js';
 import { pages } from './public/routes.js';
@@ -23,6 +23,20 @@ const guestLifetime = 86400000;
 const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.ttf':'font/ttf'};
 const limits = new Map();
 const loginFor = name => name.trim().normalize('NFC').toLocaleLowerCase('vi');
+const validPassword = password => typeof password === 'string' && password.length<=256;
+const displayName = name => typeof name === 'string' ? name.trim().normalize('NFC') : '';
+
+async function passwordHash(password) {
+  const salt = randomBytes(16).toString('hex');
+  return salt+':'+(await derive(password,salt,64)).toString('hex');
+}
+
+async function passwordMatches(password,encoded) {
+  const [salt,digest] = (encoded || 'empty:'+ '00'.repeat(64)).split(':');
+  const expected = Buffer.from(digest || '','hex');
+  const key = await derive(password,salt,64);
+  return expected.length===key.length && timingSafeEqual(key,expected) && Boolean(encoded);
+}
 function configuredAdministrator() {
   if (!process.env.PROVISION_ADMIN) return null;
   try {
@@ -94,10 +108,15 @@ async function currentUser(id) {
   if (user.role === 'teacher' && (site_admin === 1 || isAdminLogin(login))) user.isAdmin = true;
   return user;
 }
-async function setSession(res, userId, expires = Date.now()+month) {
+async function setSession(res, userId, expires = Date.now()+month, password) {
   const secret = randomBytes(32).toString('hex');
   const token = hash(secret);
-  await run('INSERT INTO sessions VALUES(?,?,?)',token,userId,expires);
+  if (password) {
+    const lock = hosted ? ' FOR SHARE' : '';
+    const created = await run(`INSERT INTO sessions(token,user_id,expires)
+      SELECT ?,id,? FROM users WHERE id=? AND password=?${lock}`,token,expires,userId,password);
+    if (!created) fail(409,'Mật khẩu vừa thay đổi. Hãy đăng nhập lại.');
+  } else await run('INSERT INTO sessions VALUES(?,?,?)',token,userId,expires);
   const secure = process.env.PUBLIC_ORIGIN?.startsWith('https://') || process.env.VERCEL === '1' ? '; Secure' : '';
   res.setHeader('Set-Cookie','atlas='+secret+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+Math.ceil((expires-Date.now())/1000)+secure);
   return token;
@@ -106,25 +125,23 @@ async function authenticate(path,body) {
   const rawUsername = body.username ?? body.name;
   const username = typeof rawUsername === 'string' ? rawUsername.trim().normalize('NFC') : '';
   const password = body.password;
-  if (!username || username.length>64 || typeof password!=='string' || password.length>256) fail(400,'Tên đăng nhập hoặc mật khẩu không hợp lệ.');
+  if (!username || username.length>64 || !validPassword(password)) fail(400,'Tên đăng nhập hoặc mật khẩu không hợp lệ.');
   const login = loginFor(username);
   if (path.endsWith('/login')) {
     const row = await one('SELECT id,password FROM users WHERE login=? AND guest_until IS NULL',login);
     const provision = !row && login === administrator?.login ? administrator : null;
-    const [salt,h] = (row?.password || provision?.passwordHash || 'empty:'+ '00'.repeat(64)).split(':');
-    const key = await derive(password,salt,64);
-    if (!timingSafeEqual(key,Buffer.from(h,'hex')) || !(row || provision)) fail(401,'Tên hoặc mật khẩu chưa đúng.');
-    if (row) return row.id;
+    if (!await passwordMatches(password,row?.password || provision?.passwordHash)) fail(401,'Tên hoặc mật khẩu chưa đúng.');
+    if (row) return row;
     const created = await one(`INSERT INTO users(name,login,password,role,site_admin) VALUES(?,?,?,'teacher',1)
       ON CONFLICT DO NOTHING RETURNING id`,provision.name,provision.login,provision.passwordHash);
-    if (created) return created.id;
+    if (created) return {id:created.id,password:provision.passwordHash};
     const concurrent = await one('SELECT id FROM users WHERE login=? AND site_admin=1 AND password=?',login,provision.passwordHash);
-    if (concurrent) return concurrent.id;
+    if (concurrent) return {id:concurrent.id,password:provision.passwordHash};
     fail(409,'Tên đăng nhập đã được dùng.');
   }
   if (!['teacher','student'].includes(body.role) || password.length<8) fail(400,'Chọn vai trò và nhập mật khẩu từ 8 ký tự.');
   const teacher = body.role === 'teacher';
-  const name = typeof body.displayName === 'string' ? body.displayName.trim().normalize('NFC') : teacher ? username : '';
+  const name = typeof body.displayName === 'string' ? displayName(body.displayName) : teacher ? username : '';
   if (!name || name.length>64) fail(400,'Nhập họ và tên hiển thị từ 1 đến 64 ký tự.');
   const className = teacher ? null : body.className;
   const grade = classGrade(className);
@@ -132,12 +149,11 @@ async function authenticate(path,body) {
   if (teacher && !teacherKey) fail(503,'Máy chủ chưa được cấu hình mã đăng ký giáo viên.');
   if (teacher && hash(String(body.teacherKey || '')) !== hash(teacherKey)) fail(403,'Mã đăng ký giáo viên chưa đúng.');
   if (login === administrator?.login) fail(409,'Tên đăng nhập đã được dùng.');
-  const salt = randomBytes(16).toString('hex');
-  const digest = (await derive(password,salt,64)).toString('hex');
+  const encoded = await passwordHash(password);
   const created = await one(`INSERT INTO users(name,login,password,role,school_class,grade,name_search)
-    VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id`,name,login,salt+':'+digest,body.role,className,grade,loginFor(name));
+    VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id`,name,login,encoded,body.role,className,grade,loginFor(name));
   if (!created) fail(409,'Tên đăng nhập đã được dùng.');
-  return created.id;
+  return {id:created.id,password:encoded};
 }
 
 async function handle(req,res) {
@@ -236,12 +252,33 @@ async function handle(req,res) {
     }
   } else if (method==='POST' && ['/api/login','/api/register'].includes(path)) {
     limit('auth:'+address,120);
-    const id = await authenticate(path,body);
+    const {id,password} = await authenticate(path,body);
+    await setSession(res,id,undefined,password);
     await run('DELETE FROM sessions WHERE token=?',session.token);
-    await setSession(res,id); output={user:await currentUser(id)};
+    output={user:await currentUser(id)};
   } else if (method==='POST' && path==='/api/logout') {
     await run('DELETE FROM sessions WHERE token=?',session.token);
     res.setHeader('Set-Cookie','atlas=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax'); output={user:null};
+  } else if (method==='POST' && ['/api/account/name','/api/account/password'].includes(path)) {
+    mustLogin();
+    if (user.role==='guest') fail(403,'Phiên khách không có thông tin tài khoản để thay đổi.');
+    if (path.endsWith('/name')) {
+      const name = displayName(body.displayName);
+      if (!name || name.length>64) fail(400,'Nhập họ và tên hiển thị từ 1 đến 64 ký tự.');
+      await run('UPDATE users SET name=?,name_search=? WHERE id=?',name,loginFor(name),user.id);
+    } else {
+      const {currentPassword,newPassword} = body;
+      if (!validPassword(currentPassword) || !currentPassword || !validPassword(newPassword) || newPassword.length<8) {
+        fail(400,'Nhập mật khẩu hiện tại và mật khẩu mới từ 8 đến 256 ký tự.');
+      }
+      if (currentPassword===newPassword) fail(400,'Hãy chọn mật khẩu mới khác mật khẩu hiện tại.');
+      limit('change-password:'+user.id,20);
+      const account = await one('SELECT password FROM users WHERE id=?',user.id);
+      if (!await passwordMatches(currentPassword,account?.password)) fail(403,'Mật khẩu hiện tại chưa đúng.');
+      const changed = await changePassword(user.id,account.password,await passwordHash(newPassword),session.token);
+      if (!changed) fail(409,'Thông tin đăng nhập vừa thay đổi. Hãy đăng nhập lại.');
+    }
+    output={user:await currentUser(user.id)};
   } else if (method==='POST' && path==='/api/class') {
     mustLogin();
     if (user.role !== 'student') fail(403,'Chỉ học sinh được chọn lớp.');

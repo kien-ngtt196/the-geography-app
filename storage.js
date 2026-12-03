@@ -88,20 +88,61 @@ async function initializePostgres() {
   }
 }
 
-async function query(sql, params) {
+async function readyPostgres() {
   if (!pool) throw Object.assign(new Error('Máy chủ chưa được cấu hình cơ sở dữ liệu.'),{status:503});
   initialized ??= initializePostgres().catch(error=>{
     initialized = undefined;
     throw error;
   });
   await initialized;
+}
+
+function postgresSql(sql) {
   let index = 0;
-  return pool.query(sql.replace(/\?/g,()=>`$${++index}`),params);
+  return sql.replace(/\?/g,()=>`$${++index}`);
+}
+
+async function query(sql, params) {
+  await readyPostgres();
+  return pool.query(postgresSql(sql),params);
 }
 
 export const one = async (sql, ...params) => db ? db.prepare(sql).get(...params) : (await query(sql,params)).rows[0];
 export const all = async (sql, ...params) => db ? db.prepare(sql).all(...params) : (await query(sql,params)).rows;
 export const run = async (sql, ...params) => db ? db.prepare(sql).run(...params).changes : (await query(sql,params)).rowCount;
+
+export async function changePassword(id,previous,next,token) {
+  const update = `UPDATE users SET password=? WHERE id=? AND password=? AND guest_until IS NULL
+    AND EXISTS(SELECT 1 FROM sessions WHERE user_id=users.id AND token=? AND expires>?)`;
+  const revoke = 'DELETE FROM sessions WHERE user_id=? AND token<>?';
+  const args = [next,id,previous,token,Date.now()];
+  if (db) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const changed = db.prepare(update).run(...args).changes;
+      if (changed) db.prepare(revoke).run(id,token);
+      db.exec('COMMIT');
+      return Boolean(changed);
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  await readyPostgres();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const {rowCount} = await client.query(postgresSql(update),args);
+    if (rowCount) await client.query(postgresSql(revoke),[id,token]);
+    await client.query('COMMIT');
+    return Boolean(rowCount);
+  } catch (error) {
+    await client.query('ROLLBACK').catch(()=>{});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 export async function deleteAbandonedRooms(cutoff) {
   const stale = "state IN ('lobby','playing') AND COALESCE(last_active,question_started,created)<=?";

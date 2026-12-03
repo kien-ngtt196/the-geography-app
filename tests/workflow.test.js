@@ -482,6 +482,41 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     await other('logout',{});
     assert.equal((await other('me')).user,null);
   });
+  await t.test('Tự đổi tên và mật khẩu cho cả ba vai trò, giữ lịch sử và quyền cũ',async ()=>{
+    const visitor=browser(), demo=browser(), admin=browser();
+    const rename = 'account/name', change = 'account/password';
+    const newPassword = 'mật-khẩu-mới-123';
+    const payload = {currentPassword:'example123',newPassword};
+    await visitor(rename,{displayName:'Không đăng nhập'},401);
+    await visitor(change,payload,401);
+    await demo('guest-login',{});
+    await demo(rename,{displayName:'Không có tài khoản'},403);
+    await demo(change,payload,403);
+    await admin('login',{username:provisionedName,password:provisionedPassword});
+    const history = await student('progress');
+    for (const [account,previousPassword,newName] of [
+      [student,'example123','Học sinh đổi tên'],[teacher,'example123','Giáo viên đổi tên'],[admin,provisionedPassword,'Quản trị đổi tên']
+    ]) {
+      const {user:before} = await account('me');
+      const otherDevice=browser();
+      await otherDevice('login',{username:before.username,password:previousPassword});
+      await account(rename,{displayName:'   '},400);
+      assert.deepEqual((await account(rename,{displayName:'  '+newName+'  '})).user,{...before,name:newName});
+      await account(change,{currentPassword:'wrong-password',newPassword},403);
+      await account(change,{currentPassword:previousPassword,newPassword:'short'},400);
+      await account(change,{currentPassword:previousPassword,newPassword:previousPassword},400);
+      const changed = await account(change,{currentPassword:previousPassword,newPassword});
+      assert.deepEqual(changed.user,{...before,name:newName});
+      assert.deepEqual((await account('me')).user,changed.user);
+      assert.equal((await otherDevice('me')).user,null);
+      await otherDevice('login',{username:before.username,password:previousPassword},401);
+      assert.deepEqual((await otherDevice('login',{username:before.username,password:newPassword})).user,changed.user);
+    }
+    assert.deepEqual(await student('progress'),history);
+    assert.deepEqual((await teacher('students?q='+encodeURIComponent('HỌC SINH ĐỔI TÊN'))).students.map(record=>record.id),[registered.user.id]);
+    assert.ok((await admin('me')).user.isAdmin);
+    assert.ok((await admin('students')).teachers.some(record=>record.name==='Giáo viên đổi tên' && record.username===user.username));
+  });
   assert.equal(fraction({type:'short',answer:'3.5'},'3,50'),1);
   for(const grade of [8,9]) {
     const catalog=await teacher('catalog?grade='+grade);

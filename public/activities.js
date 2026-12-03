@@ -76,7 +76,7 @@ function accountGate(message) {
   action('sign-in', () => { returnTo = [mode, options]; return openActivity('account', options); });
   action('guest-login', async () => { await signInGuest(); await openActivity(mode,options); });
 }
-function accountPage(register = false) {
+function accountPage(register = false, notice = '') {
   if (user) {
     if (user.role === 'guest') {
       view('Phiên khách','<p>Phiên dùng thử cho phép mở học liệu của cả hai khối và tạo phòng chơi thử. Lịch sử học của phiên được lưu trên tài khoản khách trong 24 giờ.</p><div class="act-actions"><a class="act-btn" href="/hoc-tap">Vào Góc học tập</a>'+button('logout','Kết thúc phiên khách',true)+'</div>','Tài khoản');
@@ -89,8 +89,36 @@ function accountPage(register = false) {
     const classForm = student && !user.className ? `<form id="choose-class" class="act-form">
       <label>Lớp<select name="className" required><option value="">Chọn lớp của bạn</option>${classOptions()}</select></label>
       <button class="act-btn">Lưu lớp</button></form>` : '';
-    view(user.name, `<dl class="act-data"><dt>Tên đăng nhập</dt><dd>${esc(user.username)}</dd><dt>Vai trò</dt><dd>${role}</dd>${classInfo}</dl>${classForm}
+    view(user.name, `${notice ? `<p class="act-note" role="status">${esc(notice)}</p>` : ''}
+      <dl class="act-data"><dt>Tên đăng nhập</dt><dd>${esc(user.username)}</dd><dt>Vai trò</dt><dd>${role}</dd>${classInfo}</dl>${classForm}
+      <details class="act-detail"><summary>Đổi tên hiển thị</summary>
+        <form id="change-name" class="act-form">
+          <label>Họ và tên hiển thị<input name="displayName" autocomplete="name" value="${esc(user.name)}" maxlength="64" required></label>
+          <button class="act-btn">Lưu tên hiển thị</button>
+        </form>
+      </details>
+      <details class="act-detail"><summary>Đổi mật khẩu</summary>
+        <form id="change-password" class="act-form">
+          <label>Mật khẩu hiện tại<input name="currentPassword" type="password" autocomplete="current-password" maxlength="256" required></label>
+          <label>Mật khẩu mới<input name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label>
+          <label>Nhập lại mật khẩu mới<input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label>
+          <button class="act-btn">Lưu mật khẩu</button>
+        </form>
+      </details>
       <div class="act-actions"><a class="act-btn" href="${student ? '/so-hoc-tap' : '/quan-ly-hoc-sinh'}">${student ? 'Sổ học tập' : titles.students}</a>${button('logout','Đăng xuất',true)}</div>`, 'Tài khoản');
+    submit('change-name', async () => {
+      const data = new FormData(byId('change-name'));
+      user = (await api('account/name',{displayName:data.get('displayName')})).user;
+      window.dispatchEvent(new Event('study:account'));
+      accountPage(false,'Đã cập nhật tên hiển thị.');
+    });
+    submit('change-password', async () => {
+      const data = new FormData(byId('change-password'));
+      const currentPassword = data.get('currentPassword'), newPassword = data.get('newPassword');
+      if (newPassword!==data.get('confirmPassword')) throw new Error('Mật khẩu mới nhập lại chưa khớp.');
+      user = (await api('account/password',{currentPassword,newPassword})).user;
+      accountPage(false,'Đã đổi mật khẩu. Các phiên đăng nhập khác đã được đăng xuất.');
+    });
     if (classForm) submit('choose-class', async () => {
       const result = await api('class', Object.fromEntries(new FormData(byId('choose-class'))));
       user = result.user;
