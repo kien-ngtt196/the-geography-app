@@ -86,10 +86,13 @@ export async function learningProgress(id,assignedOnly=false) {
   }
   const progress = grades.map(grade=>{
     const records = history.filter(attempt=>attempt.grade===grade);
+    const practice = records.filter(attempt=>attempt.mode==='practice');
     const exams = records.filter(attempt=>attempt.mode==='exam');
     return {
       grade, reviewed:lessonsSeen.get(grade).size, lessonsTotal:books.get(grade).size,
-      practice:records.length-exams.length, exams:exams.length,
+      practice:practice.length,
+      averagePractice:practice.length ? practice.reduce((sum,attempt)=>sum+attempt.score,0)/practice.length : null,
+      exams:exams.length,
       averageExam:exams.length ? exams.reduce((sum,attempt)=>sum+attempt.score,0)/exams.length : null
     };
   });
@@ -108,6 +111,8 @@ export async function studentManagement(user,method,record,params,body) {
     const query = params.get('q')?.trim().normalize('NFC').toLocaleLowerCase('vi').slice(0,64) || '';
     const grade = Number(params.get('grade'));
     const classFilter = params.get('className');
+    const statusFilter = params.get('status') || '';
+    if (!['','practiced','submitted'].includes(statusFilter)) fail(400,'Bộ lọc trạng thái không hợp lệ.');
     const offset = Number(params.get('offset') || 0);
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 2147483647) fail(400,'Trang danh sách không hợp lệ.');
     const period = reportPeriod(params);
@@ -127,13 +132,40 @@ export async function studentManagement(user,method,record,params,body) {
       const pattern = '%'+query.replace(/[!%_]/g,'!$&')+'%';
       args.push(pattern,pattern);
     }
-    const rows = await all(`SELECT ${studentProfile},
-      (SELECT CAST(COUNT(*) AS INTEGER) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL) attempts,
-      (SELECT CAST(COUNT(*) AS INTEGER) FROM student_visits v WHERE v.user_id=u.id AND v.day BETWEEN ? AND ?) visits,
-      (SELECT CAST(COUNT(*) AS INTEGER) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL AND ${submission}>=? AND ${submission}<?) "periodAttempts",
-      (SELECT AVG(${scoreValue}) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL AND a.mode='exam') "averageExam",
-      (SELECT MAX(${submission}) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL) "lastDate"
-      FROM users u WHERE ${conditions.join(' AND ')} ORDER BY COALESCE(u.name_search,u.login),u.id LIMIT ? OFFSET ?`,
+    const outerWhere = statusFilter === 'practiced'
+      ? ' WHERE "practiceAttempts" > 0 AND COALESCE("averagePractice", 0) > 0'
+      : statusFilter === 'submitted'
+        ? ' WHERE attempts > 0'
+        : '';
+    const rows = await all(`SELECT id,name,username,grade,"className",attempts,"practiceAttempts","averagePractice",visits,"periodAttempts","averageExam","lastDate"
+      FROM (SELECT ${studentProfile},
+        COALESCE(u.name_search,u.login) "sortName",
+        (SELECT CAST(COUNT(*) AS INTEGER) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL) attempts,
+        (SELECT CAST(COUNT(*) AS INTEGER) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL AND a.mode='practice') "practiceAttempts",
+        (SELECT AVG(${scoreValue}) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL AND a.mode='practice') "averagePractice",
+        (SELECT CAST(COUNT(*) AS INTEGER) FROM student_visits v WHERE v.user_id=u.id AND v.day BETWEEN ? AND ?) visits,
+        (SELECT CAST(COUNT(*) AS INTEGER) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL AND ${submission}>=? AND ${submission}<?) "periodAttempts",
+        (SELECT AVG(${scoreValue}) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL AND a.mode='exam') "averageExam",
+        (SELECT MAX(${submission}) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL) "lastDate"
+        FROM users u WHERE ${conditions.join(' AND ')}) ranked${outerWhere}
+      ORDER BY CASE
+        WHEN "practiceAttempts" > 0 AND COALESCE("averagePractice",0) > 0 THEN 0
+        WHEN "practiceAttempts" > 0 THEN 1
+        WHEN COALESCE("averageExam",0) > 0 THEN 2
+        WHEN attempts > 0 THEN 3
+        WHEN visits > 0 THEN 4
+        ELSE 5
+      END,
+      COALESCE("averagePractice",-1) DESC,
+      "practiceAttempts" DESC,
+      COALESCE("averageExam",-1) DESC,
+      "periodAttempts" DESC,
+      attempts DESC,
+      visits DESC,
+      COALESCE("lastDate",'') DESC,
+      "sortName",
+      id
+      LIMIT ? OFFSET ?`,
       period.first,period.last,period.from,period.until,...args,pageSize+1,offset);
     const counts = new Map((await all(`SELECT u.school_class "className",CAST(COUNT(*) AS INTEGER) count
       FROM users u WHERE ${scope} GROUP BY u.school_class`)).map(row=>[row.className,row.count]));

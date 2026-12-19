@@ -517,6 +517,67 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     assert.ok((await admin('me')).user.isAdmin);
     assert.ok((await admin('students')).teachers.some(record=>record.name==='Giáo viên đổi tên' && record.username===user.username));
   });
+  await t.test('Ưu tiên hiển thị học sinh đã hoàn thành luyện tập có điểm lên đầu danh sách', async () => {
+    const enroll = async (username, displayName) => {
+      const client = browser();
+      const {user:profile} = await client('register',{username,displayName,password:'example123',role:'student',className:'9/2'});
+      return {client, id:profile.id};
+    };
+    const an = await enroll('an_inactive','An chưa học');
+    const binh = await enroll('binh_visit','Bình chỉ mở trang');
+    const chi = await enroll('chi_exam','Chi chỉ thi thử');
+    const dung = await enroll('dung_zero','Dũng luyện tập 0 điểm');
+    const giang = await enroll('giang_low','Giang luyện tập khá');
+    const ha = await enroll('ha_high','Hà luyện tập giỏi');
+
+    await binh.client('visits',{id:'1f8fad5b-d9cb-469f-a165-70867728950e'});
+
+    const chiExam = await chi.client('attempts',{grade:9,mode:'exam'});
+    const chiAnswers = Object.fromEntries(chiExam.questions.map(q=>[q.id,pool.get(q.id)]));
+    await chi.client('attempts/'+chiExam.id+'/submit',{answers:chiAnswers});
+
+    const dungPractice = await dung.client('attempts',{grade:9,lessonId:'g9_l1',mode:'practice'});
+    await dung.client('attempts/'+dungPractice.id+'/submit',{answers:{}});
+
+    const giangPractice = await giang.client('attempts',{grade:9,lessonId:'g9_l2',mode:'practice'});
+    const giangHalf = Math.ceil(giangPractice.questions.length / 2);
+    const giangAnswers = Object.fromEntries(giangPractice.questions.slice(0,giangHalf).map(q=>[q.id,pool.get(q.id)]));
+    await giang.client('attempts/'+giangPractice.id+'/submit',{answers:giangAnswers});
+
+    const haPractice = await ha.client('attempts',{grade:9,lessonId:'g9_l2',mode:'practice'});
+    const haAnswers = Object.fromEntries(haPractice.questions.map(q=>[q.id,pool.get(q.id)]));
+    await ha.client('attempts/'+haPractice.id+'/submit',{answers:haAnswers});
+
+    const roster = await teacher('students?className=9%2F2');
+    assert.deepEqual(roster.students.map(s=>s.id),[ha.id,giang.id,dung.id,chi.id,binh.id,an.id]);
+    assert.equal(roster.students[0].practiceAttempts,1);
+    assert.equal(roster.students[0].averagePractice,10);
+    assert.ok(roster.students[1].averagePractice > 0 && roster.students[1].averagePractice < 10);
+    assert.equal(roster.students[2].practiceAttempts,1);
+    assert.equal(roster.students[2].averagePractice,0);
+    assert.equal(roster.students[3].practiceAttempts,0);
+    assert.equal(roster.students[3].averagePractice,null);
+    assert.equal(roster.students[3].averageExam,10);
+    assert.equal(roster.students[5].practiceAttempts,0);
+    assert.equal(roster.students[5].averagePractice,null);
+    assert.equal(roster.students[5].visits,0);
+
+    const paged = await teacher('students?className=9%2F2&offset=1');
+    assert.equal(paged.students[0].id,giang.id);
+
+    const practicedOnly = await teacher('students?className=9%2F2&status=practiced');
+    assert.deepEqual(practicedOnly.students.map(s=>s.id),[ha.id,giang.id]);
+
+    const submittedOnly = await teacher('students?className=9%2F2&status=submitted');
+    assert.deepEqual(submittedOnly.students.map(s=>s.id),[ha.id,giang.id,dung.id,chi.id]);
+
+    await teacher('students?className=9%2F2&status=invalid',undefined,400);
+
+    const haDetail = await teacher('students/'+ha.id);
+    const haOwn = await ha.client('progress');
+    assert.equal(haDetail.progress.find(row=>row.grade===9).averagePractice,10);
+    assert.deepEqual(haDetail.progress,haOwn.progress);
+  });
   assert.equal(fraction({type:'short',answer:'3.5'},'3,50'),1);
   for(const grade of [8,9]) {
     const catalog=await teacher('catalog?grade='+grade);

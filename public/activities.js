@@ -338,7 +338,7 @@ function progressMarkup(progress) {
   return `<section aria-label="Tiến độ theo khối" class="act-grade-progress">${progress.map(row=>`<article>
     <h2>Địa lí lớp ${row.grade}</h2><label>Bài đã ôn <strong>${row.reviewed} / ${row.lessonsTotal}</strong>
     <progress value="${row.reviewed}" max="${row.lessonsTotal}"></progress></label>
-    <dl><div><dt>Luyện tập</dt><dd>${row.practice} lượt</dd></div><div><dt>Thi thử</dt><dd>${row.exams} lượt</dd></div><div><dt>Điểm thi trung bình</dt><dd>${examScore(row.averageExam)}</dd></div></dl>
+    <dl><div><dt>Luyện tập</dt><dd>${row.practice} lượt</dd></div><div><dt>Điểm luyện tập TB</dt><dd>${examScore(row.averagePractice)}</dd></div><div><dt>Thi thử</dt><dd>${row.exams} lượt</dd></div><div><dt>Điểm thi trung bình</dt><dd>${examScore(row.averageExam)}</dd></div></dl>
     </article>`).join('')}</section><p class="act-progress-caption">Số bài đã ôn được cập nhật khi nộp câu trả lời trong bài luyện tập hoặc thi thử.</p>`;
 }
 function historyMarkup() {
@@ -370,7 +370,7 @@ async function progressPage(token) {
   attachHistory(result.attempts);
   if (rec) action('recommend', () => location.assign('/luyen-tap?grade='+enc(rec.grade)+'&lesson='+enc(rec.id)));
 }
-async function studentList(token,state={className:'',query:'',offset:0,days:30}) {
+async function studentList(token,state={className:'',query:'',offset:0,days:30,status:''}) {
   if (!user) {
     view(titles.students, `<p>Đăng nhập bằng tài khoản giáo viên hoặc quản trị viên.</p>${button('staff-login','Đăng nhập')}`);
     action('staff-login',()=>{ returnTo=['students',{}]; return openActivity('account'); });
@@ -380,7 +380,7 @@ async function studentList(token,state={className:'',query:'',offset:0,days:30})
     view(titles.students,'<p>Tính năng dành cho giáo viên và quản trị viên.</p><a class="act-btn" href="/so-hoc-tap">Mở Sổ học tập của tôi</a>');
     return;
   }
-  const params = new URLSearchParams({className:state.className,q:state.query,offset:state.offset,days:state.days});
+  const params = new URLSearchParams({className:state.className,q:state.query,offset:state.offset,days:state.days,status:state.status || ''});
   const result = await api('students?'+params);
   if (!current(token)) return;
   const classButton = (name,label,count) => `<button type="button" data-class="${esc(name)}" aria-pressed="${state.className===name}">
@@ -391,24 +391,44 @@ async function studentList(token,state={className:'',query:'',offset:0,days:30})
   const teachers = user.isAdmin ? `<details class="act-teacher-directory"><summary>Tài khoản giáo viên (${result.teachers.length})</summary>
     <ul>${result.teachers.map(teacher=>`<li>${esc(teacher.name)} <small>· ${esc(teacher.username)}</small></li>`).join('')}</ul></details>` : '';
   const listTitle = state.className === 'unassigned' ? 'Học sinh chưa xếp lớp' : state.className ? 'Học sinh lớp '+state.className : 'Danh sách học sinh';
-  const rows = result.students.map(student=>`<li><button type="button" data-student="${student.id}" class="act-student-row">
-    <span><strong>${esc(student.name)}</strong><small>${student.className ? 'Lớp '+esc(student.className) : 'Chưa xếp lớp'} · ${esc(student.username)}</small></span>
-    <span><small>Lượt mở trang</small><b>${student.visits}</b></span>
-    <span><small>Bài đã nộp</small><b>${student.periodAttempts}</b></span>
-    <span><small>Điểm thi TB mọi lượt</small><b>${examScore(student.averageExam)}</b></span>
-    </button></li>`).join('');
+  const statusLabels = {
+    '':'Tất cả (ưu tiên đã luyện tập có điểm)',
+    practiced:'Chỉ học sinh đã luyện tập có điểm',
+    submitted:'Chỉ học sinh đã nộp bài'
+  };
+  const statusCaption = {
+    practiced:'Đang lọc học sinh đã hoàn thành luyện tập có điểm, xếp từ điểm cao xuống thấp.',
+    submitted:'Đang lọc học sinh đã nộp bài, ưu tiên học sinh đã hoàn thành luyện tập có điểm.'
+  }[state.status] || 'Ưu tiên hiển thị học sinh đã hoàn thành luyện tập có điểm lên đầu danh sách.';
+  const rows = result.students.map(student=>{
+    const practiced = student.practiceAttempts > 0 && student.averagePractice > 0;
+    return `<li><button type="button" data-student="${student.id}" class="act-student-row${practiced ? ' is-practiced' : ''}">
+      <span><span class="act-student-name"><strong>${esc(student.name)}</strong>${practiced ? '<span class="act-student-badge">Đã luyện tập</span>' : ''}</span><small>${student.className ? 'Lớp '+esc(student.className) : 'Chưa xếp lớp'} · ${esc(student.username)}</small></span>
+      <span><small>Lượt mở trang</small><b>${student.visits}</b></span>
+      <span><small>Bài đã nộp</small><b>${student.periodAttempts}</b></span>
+      <span><small>${student.practiceAttempts ? `Điểm luyện tập TB (${student.practiceAttempts} lượt)` : 'Điểm luyện tập TB'}</small><b>${examScore(student.averagePractice)}</b></span>
+      <span><small>Điểm thi TB mọi lượt</small><b>${examScore(student.averageExam)}</b></span>
+      </button></li>`;
+  }).join('');
   view(titles.students, `${directory}<div class="act-class-grid act-class-views">${classButton('',user.isAdmin ? 'Tất cả học sinh' : 'Tất cả lớp')}
     ${user.isAdmin ? classButton('unassigned','Chưa xếp lớp',result.unassigned) : ''}</div>${teachers}
     <h2>${esc(listTitle)}</h2>
     ${activityMarkup(result.activity,table)}
     <form id="find-students" class="act-report-filters"><label>Họ tên hoặc tên đăng nhập<input type="search" name="query" maxlength="64" value="${esc(state.query)}"></label>
-    <button class="act-btn">Tìm học sinh</button></form>
+    <label>Trạng thái<select name="status">${Object.entries(statusLabels).map(([value,label])=>
+      `<option value="${value}" ${value===(state.status || '') ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+    <button class="act-btn">Áp dụng</button></form>
+    <p class="act-progress-caption">${statusCaption}</p>
     ${rows ? `<ul class="act-students">${rows}</ul>` : '<p>Chưa có học sinh phù hợp với điều kiện tìm kiếm.</p>'}
     <div class="act-actions">${state.offset>0 ? button('prev-students','Trang trước',true) : ''}${result.next!==null ? button('next-students','Trang sau',true) : ''}</div>`, user.name);
   submit('find-students',()=>{
     const form = byId('find-students').elements;
-    return studentList(token,{...state,query:form.query.value,offset:0});
+    return studentList(token,{...state,query:form.query.value,status:form.status.value,offset:0});
   });
+  byId('find-students').elements.status.onchange = () => {
+    const form = byId('find-students');
+    form.requestSubmit(form.querySelector('button'));
+  };
   submit('report-period',()=>studentList(token,{...state,days:Number(byId('report-period').elements.days.value),offset:0}));
   dialog.querySelectorAll('[data-class]').forEach(control=>{
     control.onclick = perform(()=>studentList(token,{...state,className:control.dataset.class,query:'',offset:0}));
