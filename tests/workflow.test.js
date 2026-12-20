@@ -156,7 +156,9 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
   const mapPage = await (await fetch(base+'/ban-do')).text();
   assert.match(mapPage,/id="atlas-frame"/);
   assert.match(mapPage,/class="loading-ring"/);
-  assert.doesNotMatch(mapPage,/id="atlas-(search|back|next)"/);
+  assert.doesNotMatch(mapPage,/id="atlas-(search|back|next)"|Trang chủ/);
+  assert.doesNotMatch(await (await fetch(base+'/ban-do-3d')).text(),/Trang chủ/);
+  assert.doesNotMatch(await (await fetch(base+'/quan-ly-hoc-sinh')).text(),/Trang chủ/);
   for (const n of [2,7,8,9,10,13,14,15,16,17,18,19,20,21,22,23,24,25,26,
     'hanh-chinh-day-du','mien-tu-nhien-day-du','bien-dao-day-du']) {
     const image = await fetch(base+'/atlas/editions/2025/'+n+'.webp',{method:'HEAD'});
@@ -517,7 +519,7 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     assert.ok((await admin('me')).user.isAdmin);
     assert.ok((await admin('students')).teachers.some(record=>record.name==='Giáo viên đổi tên' && record.username===user.username));
   });
-  await t.test('Ưu tiên hiển thị học sinh đã hoàn thành luyện tập có điểm lên đầu danh sách', async () => {
+  await t.test('Ưu tiên hiển thị học sinh đã có điểm lên đầu danh sách', async () => {
     const enroll = async (username, displayName) => {
       const client = browser();
       const {user:profile} = await client('register',{username,displayName,password:'example123',role:'student',className:'9/2'});
@@ -549,27 +551,30 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     await ha.client('attempts/'+haPractice.id+'/submit',{answers:haAnswers});
 
     const roster = await teacher('students?className=9%2F2');
-    assert.deepEqual(roster.students.map(s=>s.id),[ha.id,giang.id,dung.id,chi.id,binh.id,an.id]);
+    assert.deepEqual(roster.students.map(s=>s.id),[ha.id,chi.id,giang.id,dung.id,binh.id,an.id]);
     assert.equal(roster.students[0].practiceAttempts,1);
     assert.equal(roster.students[0].averagePractice,10);
-    assert.ok(roster.students[1].averagePractice > 0 && roster.students[1].averagePractice < 10);
-    assert.equal(roster.students[2].practiceAttempts,1);
-    assert.equal(roster.students[2].averagePractice,0);
-    assert.equal(roster.students[3].practiceAttempts,0);
-    assert.equal(roster.students[3].averagePractice,null);
-    assert.equal(roster.students[3].averageExam,10);
+    assert.equal(roster.students[1].practiceAttempts,0);
+    assert.equal(roster.students[1].averagePractice,null);
+    assert.equal(roster.students[1].averageExam,10);
+    assert.ok(roster.students[2].averagePractice > 0 && roster.students[2].averagePractice < 10);
+    assert.equal(roster.students[3].practiceAttempts,1);
+    assert.equal(roster.students[3].averagePractice,0);
     assert.equal(roster.students[5].practiceAttempts,0);
     assert.equal(roster.students[5].averagePractice,null);
     assert.equal(roster.students[5].visits,0);
 
     const paged = await teacher('students?className=9%2F2&offset=1');
-    assert.equal(paged.students[0].id,giang.id);
+    assert.equal(paged.students[0].id,chi.id);
+
+    const scoredOnly = await teacher('students?className=9%2F2&status=scored');
+    assert.deepEqual(scoredOnly.students.map(s=>s.id),[ha.id,chi.id,giang.id]);
 
     const practicedOnly = await teacher('students?className=9%2F2&status=practiced');
     assert.deepEqual(practicedOnly.students.map(s=>s.id),[ha.id,giang.id]);
 
     const submittedOnly = await teacher('students?className=9%2F2&status=submitted');
-    assert.deepEqual(submittedOnly.students.map(s=>s.id),[ha.id,giang.id,dung.id,chi.id]);
+    assert.deepEqual(submittedOnly.students.map(s=>s.id),[ha.id,chi.id,giang.id,dung.id]);
 
     await teacher('students?className=9%2F2&status=invalid',undefined,400);
 

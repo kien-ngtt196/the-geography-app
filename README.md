@@ -34,7 +34,7 @@ Máy chủ tự tạo thư mục `.storage`, tệp cơ sở dữ liệu và mã 
 
 Học sinh từng thuộc lớp 8/8 xuất hiện ở mục Chưa xếp lớp của quản trị viên và giữ bài đã nộp cùng điểm số. Các em có thể mở Tài khoản để chọn lớp hiện tại hoặc nhờ quản trị viên xếp lớp.
 
-Quản lý lớp có báo cáo 7, 30 hoặc 90 ngày cho từng lớp và từng học sinh. Danh sách học sinh ưu tiên hiển thị học sinh đã hoàn thành luyện tập có điểm lên đầu, kèm số lượt và điểm luyện tập trung bình. Lượt mở trang được ghi từ lúc tính năng hoạt động khi học sinh đăng nhập. Báo cáo tính luyện tập và thi thử đã nộp theo ngày giờ Việt Nam. Thống kê lớp dựa trên danh sách học sinh hiện tại.
+Quản lý lớp có báo cáo 7, 30 hoặc 90 ngày cho từng lớp và từng học sinh. Danh sách học sinh ưu tiên hiển thị học sinh đã có điểm lên đầu, kèm số lượt và điểm luyện tập trung bình. Lượt mở trang được ghi từ lúc tính năng hoạt động khi học sinh đăng nhập. Báo cáo tính luyện tập và thi thử đã nộp theo ngày giờ Việt Nam. Thống kê lớp dựa trên danh sách học sinh hiện tại.
 
 ### Phạm vi thi thử
 

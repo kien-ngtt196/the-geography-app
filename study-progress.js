@@ -112,7 +112,7 @@ export async function studentManagement(user,method,record,params,body) {
     const grade = Number(params.get('grade'));
     const classFilter = params.get('className');
     const statusFilter = params.get('status') || '';
-    if (!['','practiced','submitted'].includes(statusFilter)) fail(400,'Bộ lọc trạng thái không hợp lệ.');
+    if (!['','scored','practiced','submitted'].includes(statusFilter)) fail(400,'Bộ lọc trạng thái không hợp lệ.');
     const offset = Number(params.get('offset') || 0);
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 2147483647) fail(400,'Trang danh sách không hợp lệ.');
     const period = reportPeriod(params);
@@ -132,11 +132,13 @@ export async function studentManagement(user,method,record,params,body) {
       const pattern = '%'+query.replace(/[!%_]/g,'!$&')+'%';
       args.push(pattern,pattern);
     }
-    const outerWhere = statusFilter === 'practiced'
-      ? ' WHERE "practiceAttempts" > 0 AND COALESCE("averagePractice", 0) > 0'
-      : statusFilter === 'submitted'
-        ? ' WHERE attempts > 0'
-        : '';
+    const outerWhere = statusFilter === 'scored'
+      ? ' WHERE COALESCE("averagePractice",0) > 0 OR COALESCE("averageExam",0) > 0'
+      : statusFilter === 'practiced'
+        ? ' WHERE "practiceAttempts" > 0 AND COALESCE("averagePractice", 0) > 0'
+        : statusFilter === 'submitted'
+          ? ' WHERE attempts > 0'
+          : '';
     const rows = await all(`SELECT id,name,username,grade,"className",attempts,"practiceAttempts","averagePractice",visits,"periodAttempts","averageExam","lastDate"
       FROM (SELECT ${studentProfile},
         COALESCE(u.name_search,u.login) "sortName",
@@ -149,16 +151,18 @@ export async function studentManagement(user,method,record,params,body) {
         (SELECT MAX(${submission}) FROM attempts a WHERE a.user_id=u.id AND a.result IS NOT NULL) "lastDate"
         FROM users u WHERE ${conditions.join(' AND ')}) ranked${outerWhere}
       ORDER BY CASE
-        WHEN "practiceAttempts" > 0 AND COALESCE("averagePractice",0) > 0 THEN 0
-        WHEN "practiceAttempts" > 0 THEN 1
-        WHEN COALESCE("averageExam",0) > 0 THEN 2
-        WHEN attempts > 0 THEN 3
-        WHEN visits > 0 THEN 4
-        ELSE 5
+        WHEN COALESCE("averagePractice",0) > 0 OR COALESCE("averageExam",0) > 0 THEN 0
+        WHEN attempts > 0 THEN 1
+        WHEN visits > 0 THEN 2
+        ELSE 3
       END,
+      CASE
+        WHEN COALESCE("averagePractice",-1) >= COALESCE("averageExam",-1) THEN COALESCE("averagePractice",-1)
+        ELSE COALESCE("averageExam",-1)
+      END DESC,
       COALESCE("averagePractice",-1) DESC,
-      "practiceAttempts" DESC,
       COALESCE("averageExam",-1) DESC,
+      "practiceAttempts" DESC,
       "periodAttempts" DESC,
       attempts DESC,
       visits DESC,

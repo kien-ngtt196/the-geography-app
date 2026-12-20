@@ -228,13 +228,6 @@
   border-radius: 9px; padding: 12px; cursor: pointer;
 }
 #activity .act-student-row:hover { background: #e3efdf; border-color: #7aa189; }
-#activity .act-student-row.is-practiced { background: #f3f8ef; border-color: #9ec0a8; border-left: 4px solid #2f6049; }
-#activity .act-student-row.is-practiced:hover { border-left-color: #214733; }
-#activity .act-student-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-#activity .act-student-badge {
-  display: inline-block; padding: 1px 7px; border-radius: 999px;
-  background: #dcebd9; color: #1f4c38; font-size: .72rem; font-weight: 650; white-space: nowrap;
-}
 #activity .act-student-row small { display: block; margin-top: 3px; font-size: .76rem; }
 #activity .act-student-row strong, #activity .act-student-row b { overflow-wrap: anywhere; }
 #activity .act-teacher-directory { margin-block: 14px 18px; }

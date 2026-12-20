@@ -392,24 +392,23 @@ async function studentList(token,state={className:'',query:'',offset:0,days:30,s
     <ul>${result.teachers.map(teacher=>`<li>${esc(teacher.name)} <small>· ${esc(teacher.username)}</small></li>`).join('')}</ul></details>` : '';
   const listTitle = state.className === 'unassigned' ? 'Học sinh chưa xếp lớp' : state.className ? 'Học sinh lớp '+state.className : 'Danh sách học sinh';
   const statusLabels = {
-    '':'Tất cả (ưu tiên đã luyện tập có điểm)',
+    '':'Tất cả (ưu tiên học sinh đã có điểm)',
+    scored:'Chỉ học sinh đã có điểm',
     practiced:'Chỉ học sinh đã luyện tập có điểm',
     submitted:'Chỉ học sinh đã nộp bài'
   };
   const statusCaption = {
+    scored:'Đang lọc học sinh đã có điểm, xếp từ điểm cao xuống thấp.',
     practiced:'Đang lọc học sinh đã hoàn thành luyện tập có điểm, xếp từ điểm cao xuống thấp.',
-    submitted:'Đang lọc học sinh đã nộp bài, ưu tiên học sinh đã hoàn thành luyện tập có điểm.'
-  }[state.status] || 'Ưu tiên hiển thị học sinh đã hoàn thành luyện tập có điểm lên đầu danh sách.';
-  const rows = result.students.map(student=>{
-    const practiced = student.practiceAttempts > 0 && student.averagePractice > 0;
-    return `<li><button type="button" data-student="${student.id}" class="act-student-row${practiced ? ' is-practiced' : ''}">
-      <span><span class="act-student-name"><strong>${esc(student.name)}</strong>${practiced ? '<span class="act-student-badge">Đã luyện tập</span>' : ''}</span><small>${student.className ? 'Lớp '+esc(student.className) : 'Chưa xếp lớp'} · ${esc(student.username)}</small></span>
+    submitted:'Đang lọc học sinh đã nộp bài, ưu tiên học sinh đã có điểm.'
+  }[state.status] || 'Ưu tiên hiển thị học sinh đã có điểm lên đầu danh sách.';
+  const rows = result.students.map(student=>`<li><button type="button" data-student="${student.id}" class="act-student-row">
+      <span><strong>${esc(student.name)}</strong><small>${student.className ? 'Lớp '+esc(student.className) : 'Chưa xếp lớp'} · ${esc(student.username)}</small></span>
       <span><small>Lượt mở trang</small><b>${student.visits}</b></span>
       <span><small>Bài đã nộp</small><b>${student.periodAttempts}</b></span>
       <span><small>${student.practiceAttempts ? `Điểm luyện tập TB (${student.practiceAttempts} lượt)` : 'Điểm luyện tập TB'}</small><b>${examScore(student.averagePractice)}</b></span>
       <span><small>Điểm thi TB mọi lượt</small><b>${examScore(student.averageExam)}</b></span>
-      </button></li>`;
-  }).join('');
+      </button></li>`).join('');
   view(titles.students, `${directory}<div class="act-class-grid act-class-views">${classButton('',user.isAdmin ? 'Tất cả học sinh' : 'Tất cả lớp')}
     ${user.isAdmin ? classButton('unassigned','Chưa xếp lớp',result.unassigned) : ''}</div>${teachers}
     <h2>${esc(listTitle)}</h2>
