@@ -392,16 +392,18 @@ async function studentList(token,state={className:'',query:'',offset:0,days:30,s
     <ul>${result.teachers.map(teacher=>`<li>${esc(teacher.name)} <small>· ${esc(teacher.username)}</small></li>`).join('')}</ul></details>` : '';
   const listTitle = state.className === 'unassigned' ? 'Học sinh chưa xếp lớp' : state.className ? 'Học sinh lớp '+state.className : 'Danh sách học sinh';
   const statusLabels = {
-    '':'Tất cả (ưu tiên học sinh đã có điểm)',
+    '':'Tất cả (ưu tiên đủ cả 2 cột điểm)',
+    both:'Chỉ học sinh đủ cả 2 cột điểm',
     scored:'Chỉ học sinh đã có điểm',
     practiced:'Chỉ học sinh đã luyện tập có điểm',
     submitted:'Chỉ học sinh đã nộp bài'
   };
   const statusCaption = {
-    scored:'Đang lọc học sinh đã có điểm, xếp từ điểm cao xuống thấp.',
-    practiced:'Đang lọc học sinh đã hoàn thành luyện tập có điểm, xếp từ điểm cao xuống thấp.',
-    submitted:'Đang lọc học sinh đã nộp bài, ưu tiên học sinh đã có điểm.'
-  }[state.status] || 'Ưu tiên hiển thị học sinh đã có điểm lên đầu danh sách.';
+    both:'Đang lọc học sinh đã có đủ điểm luyện tập và điểm thi.',
+    scored:'Đang lọc học sinh đã có điểm, ưu tiên đủ cả 2 cột điểm.',
+    practiced:'Đang lọc học sinh đã hoàn thành luyện tập có điểm, ưu tiên đủ cả 2 cột điểm.',
+    submitted:'Đang lọc học sinh đã nộp bài, ưu tiên đủ cả 2 cột điểm.'
+  }[state.status] || 'Ưu tiên hiển thị học sinh đủ cả điểm luyện tập và điểm thi lên đầu danh sách.';
   const rows = result.students.map(student=>`<li><button type="button" data-student="${student.id}" class="act-student-row">
       <span><strong>${esc(student.name)}</strong><small>${student.className ? 'Lớp '+esc(student.className) : 'Chưa xếp lớp'} · ${esc(student.username)}</small></span>
       <span><small>Lượt mở trang</small><b>${student.visits}</b></span>

@@ -519,7 +519,7 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     assert.ok((await admin('me')).user.isAdmin);
     assert.ok((await admin('students')).teachers.some(record=>record.name==='Giáo viên đổi tên' && record.username===user.username));
   });
-  await t.test('Ưu tiên hiển thị học sinh đã có điểm lên đầu danh sách', async () => {
+  await t.test('Ưu tiên hiển thị học sinh đủ cả hai cột điểm lên đầu danh sách', async () => {
     const enroll = async (username, displayName) => {
       const client = browser();
       const {user:profile} = await client('register',{username,displayName,password:'example123',role:'student',className:'9/2'});
@@ -531,6 +531,7 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     const dung = await enroll('dung_zero','Dũng luyện tập 0 điểm');
     const giang = await enroll('giang_low','Giang luyện tập khá');
     const ha = await enroll('ha_high','Hà luyện tập giỏi');
+    const khanh = await enroll('khanh_both','Khánh đủ hai cột');
 
     await binh.client('visits',{id:'1f8fad5b-d9cb-469f-a165-70867728950e'});
 
@@ -550,31 +551,44 @@ test('Học thử, đăng ký, luyện tập, thi thử và chơi theo đội', 
     const haAnswers = Object.fromEntries(haPractice.questions.map(q=>[q.id,pool.get(q.id)]));
     await ha.client('attempts/'+haPractice.id+'/submit',{answers:haAnswers});
 
+    const khanhPractice = await khanh.client('attempts',{grade:9,lessonId:'g9_l2',mode:'practice'});
+    const khanhHalf = Math.ceil(khanhPractice.questions.length / 2);
+    const khanhPracticeAnswers = Object.fromEntries(khanhPractice.questions.slice(0,khanhHalf).map(q=>[q.id,pool.get(q.id)]));
+    await khanh.client('attempts/'+khanhPractice.id+'/submit',{answers:khanhPracticeAnswers});
+    const khanhExam = await khanh.client('attempts',{grade:9,mode:'exam'});
+    const khanhExamAnswers = Object.fromEntries(khanhExam.questions.map(q=>[q.id,pool.get(q.id)]));
+    await khanh.client('attempts/'+khanhExam.id+'/submit',{answers:khanhExamAnswers});
+
     const roster = await teacher('students?className=9%2F2');
-    assert.deepEqual(roster.students.map(s=>s.id),[ha.id,chi.id,giang.id,dung.id,binh.id,an.id]);
-    assert.equal(roster.students[0].practiceAttempts,1);
-    assert.equal(roster.students[0].averagePractice,10);
-    assert.equal(roster.students[1].practiceAttempts,0);
-    assert.equal(roster.students[1].averagePractice,null);
-    assert.equal(roster.students[1].averageExam,10);
-    assert.ok(roster.students[2].averagePractice > 0 && roster.students[2].averagePractice < 10);
-    assert.equal(roster.students[3].practiceAttempts,1);
-    assert.equal(roster.students[3].averagePractice,0);
-    assert.equal(roster.students[5].practiceAttempts,0);
-    assert.equal(roster.students[5].averagePractice,null);
-    assert.equal(roster.students[5].visits,0);
+    assert.deepEqual(roster.students.map(s=>s.id),[khanh.id,ha.id,chi.id,giang.id,dung.id,binh.id,an.id]);
+    assert.ok(roster.students[0].averagePractice > 0 && roster.students[0].averagePractice < 10);
+    assert.equal(roster.students[0].averageExam,10);
+    assert.equal(roster.students[1].practiceAttempts,1);
+    assert.equal(roster.students[1].averagePractice,10);
+    assert.equal(roster.students[2].practiceAttempts,0);
+    assert.equal(roster.students[2].averagePractice,null);
+    assert.equal(roster.students[2].averageExam,10);
+    assert.ok(roster.students[3].averagePractice > 0 && roster.students[3].averagePractice < 10);
+    assert.equal(roster.students[4].practiceAttempts,1);
+    assert.equal(roster.students[4].averagePractice,0);
+    assert.equal(roster.students[6].practiceAttempts,0);
+    assert.equal(roster.students[6].averagePractice,null);
+    assert.equal(roster.students[6].visits,0);
 
     const paged = await teacher('students?className=9%2F2&offset=1');
-    assert.equal(paged.students[0].id,chi.id);
+    assert.equal(paged.students[0].id,ha.id);
+
+    const bothOnly = await teacher('students?className=9%2F2&status=both');
+    assert.deepEqual(bothOnly.students.map(s=>s.id),[khanh.id]);
 
     const scoredOnly = await teacher('students?className=9%2F2&status=scored');
-    assert.deepEqual(scoredOnly.students.map(s=>s.id),[ha.id,chi.id,giang.id]);
+    assert.deepEqual(scoredOnly.students.map(s=>s.id),[khanh.id,ha.id,chi.id,giang.id]);
 
     const practicedOnly = await teacher('students?className=9%2F2&status=practiced');
-    assert.deepEqual(practicedOnly.students.map(s=>s.id),[ha.id,giang.id]);
+    assert.deepEqual(practicedOnly.students.map(s=>s.id),[khanh.id,ha.id,giang.id]);
 
     const submittedOnly = await teacher('students?className=9%2F2&status=submitted');
-    assert.deepEqual(submittedOnly.students.map(s=>s.id),[ha.id,chi.id,giang.id,dung.id]);
+    assert.deepEqual(submittedOnly.students.map(s=>s.id),[khanh.id,ha.id,chi.id,giang.id,dung.id]);
 
     await teacher('students?className=9%2F2&status=invalid',undefined,400);
 
