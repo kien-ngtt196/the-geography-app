@@ -1,9 +1,9 @@
 import { placeMedia } from './map-place-media.js';
 import { svg } from './geography.js';
 import { loadingMarkup, watchMedia } from './loading.js';
+import { getLessonArt, renderBranchIcon } from './mindmap-icons.js';
 
 const sentences = new Intl.Segmenter('vi',{granularity:'sentence'});
-const branchArt = ['compass','mountains','book','globe'];
 
 function element(tag,text,className) {
   const node = document.createElement(tag);
@@ -19,16 +19,21 @@ function link(text,href) {
 }
 
 function showMindmap(lesson,grade,canHost) {
+  const art = getLessonArt(lesson.id);
   const diagram = element('section',null,'chapter-mindmap');
+  diagram.dataset.theme = art.theme;
   diagram.setAttribute('aria-labelledby','lesson-title');
   const graph = element('div',null,'chapter-graph');
   graph.dataset.branches = lesson.branches.length;
   const hub = element('div',null,'chapter-hub');
+  const emblemWrap = element('div',null,'chapter-emblem-wrap');
   const mapArt = element('img',null,'chapter-emblem');
-  mapArt.src = '/atlas/mindmap-viet-nam.svg';
-  mapArt.alt = '';
-  mapArt.width = 140;
-  mapArt.height = 232;
+  mapArt.src = '/atlas/mindmap-art/'+art.emblem+'?v=2';
+  mapArt.alt = art.alt;
+  mapArt.width = 168;
+  mapArt.height = 168;
+  mapArt.decoding = 'async';
+  emblemWrap.append(mapArt);
   const title = element('h2',lesson.name);
   title.id = 'lesson-title';
   const badge = element('div',null,'chapter-title-badge');
@@ -37,8 +42,8 @@ function showMindmap(lesson,grade,canHost) {
   const picture = element('img');
   picture.src = '/atlas/places/'+file+'.webp';
   picture.alt = lesson.illustration.caption;
-  picture.width = 69;
-  picture.height = 54;
+  picture.width = 88;
+  picture.height = 58;
   const attribution = link('',source);
   attribution.className = 'chapter-thumbnail loading-media';
   attribution.title = credit;
@@ -46,7 +51,7 @@ function showMindmap(lesson,grade,canHost) {
   attribution.rel = 'noopener noreferrer';
   attribution.innerHTML = loadingMarkup('Ảnh…');
   attribution.append(picture);
-  hub.append(mapArt,badge,attribution);
+  hub.append(emblemWrap,badge,attribution);
 
   const nodes = element('ul',null,'chapter-nodes');
   nodes.setAttribute('role','list');
@@ -55,10 +60,10 @@ function showMindmap(lesson,grade,canHost) {
     const branch = element('li',null,'chapter-branch');
     branch.dataset.branch = String(index+1);
     const core = element('div',null,'chapter-branch-core');
-    const art = element('span',null,'feature-sticker chapter-branch-icon');
-    art.dataset.sticker = branchArt[index];
-    art.setAttribute('aria-hidden','true');
-    core.append(art,element('h3',heading));
+    const branchIcon = element('span',null,'chapter-branch-icon');
+    branchIcon.setAttribute('aria-hidden','true');
+    branchIcon.append(renderBranchIcon(art.branches[index]));
+    core.append(branchIcon,element('h3',heading));
     const leaves = element('ul',null,'chapter-leaves');
     const points = [...sentences.segment(content)].flatMap(({segment})=>segment.trim().split(/(?<=;)\s+/u)).filter(Boolean);
     if (points.length>3) points.splice(2,points.length-2,points.slice(2).join(' '));
@@ -111,6 +116,7 @@ function observeMindmap(graph) {
     canvas.replaceChildren(...paths);
   });
   observer.observe(graph);
+  observer.observe(graph.querySelector('.chapter-hub'));
   observer.observe(hub);
   cards.forEach(card=>observer.observe(card));
   return observer;

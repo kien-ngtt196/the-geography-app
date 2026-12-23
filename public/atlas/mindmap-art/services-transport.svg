@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="stBg" cx="50%" cy="52%" r="46%">
+      <stop offset="0%" stop-color="#e2f2ff"/>
+      <stop offset="100%" stop-color="#f8fcff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="120" cy="124" r="102" fill="url(#stBg)"/>
+  <g stroke="#4a2c18" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Signal tower left top -->
+    <path d="M44 130 L56 68 L68 130 M48 110 H64 M51 92 H61" fill="none"/>
+    <circle cx="56" cy="64" r="4" fill="#ef6855"/>
+    <path d="M44 56 A16 16 0 0 1 68 56 M37 48 A26 26 0 0 1 75 48" fill="none" stroke="#3c96d1" stroke-width="2.2"/>
+    <!-- White passenger airplane top right -->
+    <path d="M98 62 L176 44 C186 42 192 48 184 54 L106 76 Z" fill="#ffffff"/>
+    <path d="M126 56 L112 36 L124 34 L144 52 M136 68 L148 84 L158 80 L152 62" fill="#63b8ec"/>
+    <path d="M98 62 L88 50 L96 48 L108 60" fill="#ef6855"/>
+    <!-- Ocean wave & container ship middle-left -->
+    <path d="M32 148 Q78 138 124 148 Q166 156 206 146 L202 184 Q152 204 110 202 Q58 198 34 178 Z" fill="#7cd1f2"/>
+    <path d="M44 142 L58 160 H136 L146 142 Z" fill="#e86d54"/>
+    <rect x="64" y="128" width="22" height="14" fill="#ffd154"/>
+    <rect x="86" y="128" width="22" height="14" fill="#52b66c"/>
+    <rect x="112" y="122" width="16" height="20" fill="#ffffff"/>
+    <!-- Highway truck right -->
+    <rect x="122" y="160" width="44" height="24" rx="3" fill="#4f9de0"/>
+    <path d="M166 168 H184 L190 176 V184 H166 Z" fill="#ffd154"/>
+    <circle cx="136" cy="186" r="6" fill="#48515c"/>
+    <circle cx="176" cy="186" r="6" fill="#48515c"/>
+    <!-- Travel suitcase foreground left -->
+    <rect x="50" y="156" width="38" height="30" rx="5" fill="#f29a49"/>
+    <path d="M62 156 V148 H76 V156 M60 156 V186 M78 156 V186" fill="none" stroke-width="2.4"/>
+  </g>
+</svg>

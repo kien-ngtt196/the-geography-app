@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="fgBg" cx="50%" cy="54%" r="46%">
+      <stop offset="0%" stop-color="#e4f5da"/>
+      <stop offset="100%" stop-color="#f7fbf0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="canopy1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7ec868"/>
+      <stop offset="100%" stop-color="#3c8a47"/>
+    </linearGradient>
+    <linearGradient id="canopy2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a2d976"/>
+      <stop offset="100%" stop-color="#53a454"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#96e0f2"/>
+      <stop offset="100%" stop-color="#4eb0d1"/>
+    </linearGradient>
+  </defs>
+  <circle cx="120" cy="126" r="102" fill="url(#fgBg)"/>
+  <g stroke="#4a2c18" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Ground hill & pond -->
+    <path d="M24 182 Q76 154 134 166 Q186 154 218 182 Q178 206 120 206 Q62 206 24 182 Z" fill="#9fd16f"/>
+    <ellipse cx="164" cy="186" rx="44" ry="15" fill="url(#water)"/>
+    <!-- Background pine/rainforest trees -->
+    <path d="M62 162 L62 110 M112 158 L112 92 M176 160 L176 106" stroke-width="4.5" stroke="#6f4627"/>
+    <path d="M36 126 C26 112 36 86 58 84 C68 62 102 64 110 86 C132 88 136 118 118 128 Z" fill="url(#canopy1)"/>
+    <path d="M90 104 C82 86 98 62 122 64 C134 42 168 48 174 74 C194 78 194 108 174 116 C146 124 108 120 90 104 Z" fill="url(#canopy2)"/>
+    <path d="M148 128 C142 112 156 92 176 96 C190 80 214 92 210 116 C214 132 192 142 168 138 Z" fill="url(#canopy1)"/>
+    <!-- Foliage texture arcs -->
+    <path d="M58 96 Q68 88 78 96 M128 74 Q140 66 152 76" fill="none" stroke-width="1.8" opacity=".55"/>
+    <!-- Cute spotted deer on left meadow -->
+    <path d="M74 176 L72 192 M84 177 L86 192 M100 176 L98 191 M108 175 L112 190" stroke-width="2.4"/>
+    <ellipse cx="92" cy="166" rx="22" ry="12" fill="#e59a54"/>
+    <path d="M74 162 C68 148 64 136 68 130 C74 128 80 138 82 152 Z" fill="#e59a54"/>
+    <ellipse cx="68" cy="133" rx="10" ry="7.5" fill="#eba864"/>
+    <path d="M62 126 C57 118 59 112 63 120 M70 125 C74 116 78 116 73 124" fill="#df9148"/>
+    <circle cx="65" cy="132" r="1.4" fill="#4a2c18" stroke="none"/>
+    <circle cx="88" cy="163" r="2" fill="#fff3d6" stroke="none"/>
+    <circle cx="96" cy="167" r="2" fill="#fff3d6" stroke="none"/>
+    <circle cx="102" cy="162" r="1.7" fill="#fff3d6" stroke="none"/>
+    <!-- Bird & butterfly -->
+    <path d="M126 62 C132 54 144 54 148 60 C142 66 132 68 126 62 Z" fill="#45b2e3"/>
+    <path d="M148 59 L154 57 L149 62 Z" fill="#f5b841"/>
+    <path d="M40 68 C30 56 44 46 50 58 C56 46 70 56 60 68 C68 74 58 84 50 74 C42 84 32 74 40 68 Z" fill="#ffd25a"/>
+    <!-- Blooming pink lotus on pond -->
+    <ellipse cx="164" cy="190" rx="22" ry="6" fill="#63b558"/>
+    <path d="M150 184 C146 168 156 162 164 176 C172 162 182 168 178 184 Z" fill="#f79bb6"/>
+    <path d="M156 184 C156 164 164 156 164 156 C164 156 172 164 172 184 Z" fill="#ffbfd2"/>
+    <path d="M144 185 C136 174 146 168 154 182 Z" fill="#f484a5"/>
+    <path d="M184 185 C192 174 182 168 174 182 Z" fill="#f484a5"/>
+  </g>
+</svg>

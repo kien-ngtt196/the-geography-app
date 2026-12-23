@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="chBg" cx="50%" cy="54%" r="46%">
+      <stop offset="0%" stop-color="#fde8d6"/>
+      <stop offset="100%" stop-color="#fffaf5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="120" cy="126" r="102" fill="url(#chBg)"/>
+  <g stroke="#4a2c18" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Red basalt coffee hills on left & coastal bay on right -->
+    <path d="M22 172 Q70 118 134 156 L124 202 Q66 202 22 172 Z" fill="#cb7146"/>
+    <path d="M26 156 Q68 122 114 146 Q78 164 26 156 Z" fill="#6fb858"/>
+    <path d="M108 164 Q158 138 218 156 Q210 198 136 204 Q112 204 102 186 Z" fill="#70c9e8"/>
+    <!-- Traditional Nha Rong stilt house on left -->
+    <path d="M58 134 V152 M86 134 V152 M72 134 V152" stroke-width="2.8"/>
+    <rect x="54" y="116" width="36" height="20" fill="#d9a566"/>
+    <polygon points="48,118 72,44 96,118" fill="#8f5a38"/>
+    <path d="M72 44 L66 36 M72 44 L78 36" stroke-width="2.2"/>
+    <!-- Limestone karst bay & cave arch on right -->
+    <path d="M142 156 C140 120 158 92 176 94 C194 96 208 124 204 156 Z" fill="#9ea69c"/>
+    <path d="M162 156 V134 A12 12 0 0 1 186 134 V156 Z" fill="#4f5759"/>
+    <path d="M146 110 C156 100 176 98 192 108" fill="#60aa57"/>
+    <!-- Coffee branch accent front-left -->
+    <path d="M40 184 Q56 164 76 156" fill="none" stroke-width="2.6"/>
+    <circle cx="56" cy="172" r="4.5" fill="#d43f3a"/>
+    <circle cx="65" cy="166" r="4.5" fill="#e65345"/>
+    <circle cx="74" cy="174" r="4" fill="#c2332e"/>
+    <!-- White sailboat on bay -->
+    <path d="M120 174 L148 174 L142 182 H126 Z" fill="#d98948"/>
+    <polygon points="134,172 134,152 146,168" fill="#ffffff"/>
+  </g>
+</svg>

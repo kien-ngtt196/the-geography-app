@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="mkBg" cx="50%" cy="54%" r="46%">
+      <stop offset="0%" stop-color="#dff6eb"/>
+      <stop offset="100%" stop-color="#f7fcfa" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="canalGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8de2f0"/>
+      <stop offset="100%" stop-color="#48b3cf"/>
+    </linearGradient>
+  </defs>
+  <circle cx="120" cy="126" r="102" fill="url(#mkBg)"/>
+  <g stroke="#4a2c18" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Lush green riverbanks & canal -->
+    <path d="M24 148 Q72 126 128 138 Q182 126 216 148 L212 184 Q166 206 120 206 Q62 204 24 180 Z" fill="url(#canalGrad)"/>
+    <path d="M24 148 Q66 130 92 142 Q66 154 24 158 Z M148 142 Q184 130 216 148 Q184 158 148 142 Z" fill="#7ac964"/>
+    <!-- Leaning coconut palm on left -->
+    <path d="M46 146 Q42 108 58 76" fill="none" stroke="#8f5a38" stroke-width="5"/>
+    <path d="M58 76 Q36 66 28 84 Q46 80 58 76 Z M58 76 Q48 54 66 50 Q62 66 58 76 Z M58 76 Q82 60 88 78 Q72 78 58 76 Z M58 76 Q78 86 72 102 Q64 88 58 76 Z" fill="#52b354"/>
+    <!-- Floating market boat 1 (back right) -->
+    <path d="M120 152 Q156 164 196 148 Q182 168 156 170 Q130 170 120 152 Z" fill="#d98948"/>
+    <circle cx="144" cy="148" r="7" fill="#58b95f"/>
+    <circle cx="158" cy="147" r="7" fill="#ffbf42"/>
+    <circle cx="172" cy="149" r="6" fill="#ef6855"/>
+    <!-- Floating market boat 2 (foreground center-left) -->
+    <path d="M54 168 Q104 188 158 166 Q142 192 104 194 Q68 192 54 168 Z" fill="#c97438"/>
+    <ellipse cx="86" cy="166" rx="9" ry="7" fill="#46a34e"/>
+    <circle cx="104" cy="164" r="8" fill="#ffd24c"/>
+    <ellipse cx="122" cy="166" rx="8" ry="6" fill="#f27252"/>
+    <path d="M142 170 L146 138" stroke-width="2.2"/>
+    <circle cx="146" cy="136" r="5" fill="#ffd24c"/>
+    <!-- Ripples -->
+    <path d="M74 196 Q104 200 136 196 M162 180 Q182 184 198 178" fill="none" stroke="#ffffff" stroke-width="2"/>
+  </g>
+</svg>

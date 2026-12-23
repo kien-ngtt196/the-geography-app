@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="ieBg" cx="50%" cy="52%" r="46%">
+      <stop offset="0%" stop-color="#e3eefc"/>
+      <stop offset="100%" stop-color="#f7fafe" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="solarGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4b8ee2"/>
+      <stop offset="100%" stop-color="#275ca8"/>
+    </linearGradient>
+  </defs>
+  <circle cx="120" cy="124" r="102" fill="url(#ieBg)"/>
+  <g stroke="#4a2c18" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Ground base -->
+    <ellipse cx="120" cy="188" rx="88" ry="16" fill="#a7d787"/>
+    <!-- Wind turbine left -->
+    <path d="M60 180 L65 86 L70 180 Z" fill="#f5f7fa"/>
+    <circle cx="65" cy="86" r="5" fill="#ffd154"/>
+    <path d="M65 81 L54 48 L67 52 Z M69 89 L96 102 L84 110 Z M61 89 L36 108 L44 118 Z" fill="#ffffff"/>
+    <!-- Modern factory building center-right -->
+    <path d="M84 182 V120 L108 106 V120 L132 106 V182 Z" fill="#f4b266"/>
+    <rect x="92" y="136" width="12" height="14" rx="1.5" fill="#bde6fb"/>
+    <rect x="112" y="136" width="12" height="14" rx="1.5" fill="#bde6fb"/>
+    <rect x="102" y="160" width="16" height="22" rx="2" fill="#7d5940"/>
+    <!-- Clean smokestacks with clouds/leaves -->
+    <rect x="136" y="76" width="14" height="106" rx="2" fill="#e67f58"/>
+    <path d="M136 92 H150" stroke-width="2"/>
+    <path d="M144 68 C138 56 152 46 164 52 C172 44 184 54 176 64 C166 72 150 72 144 68 Z" fill="#ffffff"/>
+    <!-- Solar panel foreground right -->
+    <polygon points="154,154 202,146 212,174 164,182" fill="url(#solarGrad)"/>
+    <path d="M178 150 L188 178 M159 168 L207 160 M184 178 V190" fill="none" stroke="#dbeeff" stroke-width="1.8"/>
+    <path d="M184 178 V190" stroke="#4a2c18" stroke-width="2.6"/>
+    <!-- Gear & eco leaf badge -->
+    <circle cx="192" cy="108" r="14" fill="#ffd95a"/>
+    <circle cx="192" cy="108" r="5.5" fill="#fff7dc"/>
+    <path d="M192 90 V94 M192 122 V126 M174 108 H178 M206 108 H210 M179 95 L182 98 M202 118 L205 121 M205 95 L202 98 M182 118 L179 121" stroke-width="3"/>
+    <path d="M74 158 C74 142 94 136 102 142 C100 158 84 168 74 158 Z" fill="#5ec264"/>
+    <path d="M76 156 Q88 148 98 144" fill="none" stroke-width="1.8"/>
+  </g>
+</svg>

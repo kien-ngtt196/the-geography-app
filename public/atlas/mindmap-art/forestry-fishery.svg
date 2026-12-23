@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="ffBg" cx="50%" cy="54%" r="46%">
+      <stop offset="0%" stop-color="#dff4ed"/>
+      <stop offset="100%" stop-color="#f7fcfa" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="seaGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8be0f2"/>
+      <stop offset="100%" stop-color="#3c9fc7"/>
+    </linearGradient>
+  </defs>
+  <circle cx="120" cy="126" r="102" fill="url(#ffBg)"/>
+  <g stroke="#4a2c18" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Left forest hill & right coastal water -->
+    <path d="M22 172 Q68 118 134 152 Q112 182 88 198 Q46 196 22 172 Z" fill="#7fc765"/>
+    <path d="M98 166 Q146 146 218 158 Q210 198 134 204 Q100 202 82 188 Z" fill="url(#seaGrad)"/>
+    <!-- Three layered pine trees on left -->
+    <path d="M54 150 V128 M84 146 V122 M108 152 V132" stroke-width="4" stroke="#6f4627"/>
+    <polygon points="54,68 32,110 44,110 28,136 80,136 64,110 76,110" fill="#3f9952"/>
+    <polygon points="84,56 64,96 74,96 58,128 110,128 94,96 104,96" fill="#54b35e"/>
+    <polygon points="108,84 92,116 100,116 88,138 128,138 116,116 124,116" fill="#6ac46b"/>
+    <!-- Wooden fishing boat on right water -->
+    <path d="M126 144 L144 158 H196 L208 140 Z" fill="#d98948"/>
+    <path d="M156 142 V120 H182 V142 Z" fill="#fff3d8"/>
+    <rect x="164" y="126" width="10" height="8" fill="#8fd6f2"/>
+    <path d="M168 120 V96 L186 106 L168 114" fill="#ef6855"/>
+    <!-- Jumping silver-blue fish & pink shrimp below waves -->
+    <path d="M116 176 Q132 162 150 176 Q132 190 116 176 Z" fill="#65c4eb"/>
+    <polygon points="150,176 160,168 160,184" fill="#65c4eb"/>
+    <circle cx="124" cy="175" r="1.5" fill="#4a2c18" stroke="none"/>
+    <path d="M174 176 C186 164 202 172 194 186 C188 192 178 188 176 184" fill="#f78979"/>
+    <path d="M196 174 Q206 166 210 172" fill="none" stroke-width="1.8"/>
+    <!-- Wave highlights -->
+    <path d="M112 164 Q134 158 156 164 M168 162 Q190 156 208 162" fill="none" stroke="#ffffff" stroke-width="2.2"/>
+  </g>
+</svg>
